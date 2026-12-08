@@ -63,10 +63,10 @@ public sealed partial class AppUpdateClient
         using (response)
         {
             var location = response.Headers.Location;
-            var expectedPath = AppUpdateOrigins.RegistryCdnBlobPath + uri.AbsolutePath[AppUpdateOrigins.BlobPath.Length..];
+            var expectedDigest = uri.AbsolutePath[AppUpdateOrigins.BlobPath.Length..];
             if (location is not { IsAbsoluteUri: true } || location.Scheme != Uri.UriSchemeHttps || location.Port != 443 ||
                 location.Host != AppUpdateOrigins.RegistryCdnHost || !string.IsNullOrEmpty(location.UserInfo) ||
-                !string.IsNullOrEmpty(location.Fragment) || location.AbsolutePath != expectedPath)
+                !string.IsNullOrEmpty(location.Fragment) || !AppUpdateOrigins.IsRegistryCdnBlobPath(location.AbsolutePath, expectedDigest))
                 throw new AppUpdateException("GitHub Packages 跳转地址未通过核对。", AppUpdateErrorKind.UntrustedSource);
 
             using var download = new HttpRequestMessage(HttpMethod.Get, location);

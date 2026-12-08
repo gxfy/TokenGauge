@@ -870,6 +870,19 @@ public partial class MainWindow : Window
         return true;
     }
 
+    private void AppMenu_Click(object sender, RoutedEventArgs e)
+    {
+        var menu = AppMenuButton.ContextMenu;
+        menu.PlacementTarget = AppMenuButton;
+        menu.IsOpen = true;
+    }
+
+    private async void AppMenuCheckUpdate_Click(object sender, RoutedEventArgs e) =>
+        await OpenUpdateSettingsAsync(triggerManualCheck: true);
+
+    private void AppMenuAbout_Click(object sender, RoutedEventArgs e) =>
+        GlassDialog.ShowAbout(this, _updater.CurrentVersionText);
+
     internal async Task OpenUpdateSettingsAsync(bool triggerManualCheck)
     {
         await TrySwitchPageAsync("settings");

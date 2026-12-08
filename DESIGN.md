@@ -96,7 +96,7 @@ rounded:
 - **真毛玻璃 + 纯净流动极光背景**：[ThemeManager.cs](src/TokenGauge/Themes/ThemeManager.cs) 通过 Windows 11 DWM 原生属性开启系统大圆角（`DWMWA_WINDOW_CORNER_PREFERENCE`）与亚克力毛玻璃（`DWMWA_SYSTEMBACKDROP_TYPE = 3`），配合对角线渐变基底与四重鲜明极光弥散球（浅色「Morning Mist 晨雾极光」/ 深色「Midnight Aurora 深空极光」），已移除背景网格线；前景磨砂玻璃卡片适度提透，四重极光球通过 `RenderTransform` 缓慢呼吸漂移，关闭系统动画后背景静止，启用高对比时使用系统色。
 - **流体玻璃微动效与仪表增长特效**：[MotionEffects.cs](src/TokenGauge/Shared/MotionEffects.cs) 驱动整套轻量硬件加速特效——切页时内容丝滑上浮淡入，进度环通过 `StrokeDashOffset` 从 0% 顺时针快速扫至目标值（配像素同频柔光外晕），长条进度条从 0% 伸展并扫过一道晶透高光，百分比与核心金额数字同步从 0 快速计数至目标值；仪表盘磁贴、sub2 仪表行与资产卡支持鼠标跟随聚光 + 镜面发光边框与 `-2 DIP` 轻盈微升，英雄卡入场附斜角流光掠影，活跃监控指示点带柔和呼吸脉动。
 - **镜面折光玻璃卡片**：前景卡片使用半透明玻璃表面 + 上亮下隐的线性渐变镜面折光边框（`GlassBorderBrush` / `GlassHeroBorderBrush`）与轻盈环境柔影；高对比模式下自动关闭光晕与半透明并回退至 Windows 系统色。
-- **左侧全高悬浮玻璃导航岛**：顺应桌面端左侧导航习惯，[Controls.xaml](src/TokenGauge/Themes/Controls.xaml) 将各页面入口收入左侧独立悬浮的磨砂玻璃圆角晶岛（宽 204 DIP、边距 `14,12,0,12`、圆角 18 DIP），内含品牌顶标、固定总览、可滚动监控列表和底部偏好入口、14.5 DIP 原生矢量图标与纯文本 `Header`；右侧工作区顶部保留 38 DIP 无框 `WindowChrome` 轻盈拖拽条与右上极简三键。
+- **左侧全高悬浮玻璃导航岛**：顺应桌面端左侧导航习惯，[Controls.xaml](src/TokenGauge/Themes/Controls.xaml) 将各页面入口收入左侧独立悬浮的磨砂玻璃圆角晶岛（宽 204 DIP、边距 `14,12,0,12`、圆角 18 DIP），内含品牌顶标、固定总览、可滚动监控列表和底部偏好入口、14.5 DIP 原生矢量图标与纯文本 `Header`；右侧工作区顶部保留 38 DIP 无框 `WindowChrome` 轻盈拖拽条与右上的应用菜单及窗口控制键。菜单使用共享浮层色和圆角，位于最小化按钮左侧。
 - **高对比极简操作与精准信号**：主操作按钮浅色墨黑/深色雪白，交互焦点与胶囊开关使用钴青色，额度三档使用翡翠绿（`>25%`）、琥珀金（`11–25%`）、朱砂红（`<=10%`）；全站 6 监控源的状态圆点统一采用三态语义灯——正常为蓝色（`AccentBrush`）、有问题/异常为红色（`DangerBrush`）、未登录/未配置为灰色（`MutedBrush`）。
 
 ## 全新页面与任务栏几何

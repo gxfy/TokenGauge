@@ -185,7 +185,18 @@ public static class AppUpdateOrigins
     internal const string OciManifestType = "application/vnd.oci.image.manifest.v1+json";
     internal const string UpdateConfigType = "application/vnd.tokengauge.update.v1+json";
     internal const string RegistryCdnHost = "pkg-containers.githubusercontent.com";
-    internal const string RegistryCdnBlobPath = "/ghcr1/blobs/";
+
+    internal static bool IsRegistryCdnBlobPath(string path, string digest)
+    {
+        const string shardPrefix = "/ghcrblobs";
+        var blobSuffix = "/blobs/" + digest;
+        return path == "/ghcr1" + blobSuffix ||
+            (path.Length == shardPrefix.Length + 2 + blobSuffix.Length &&
+             path.StartsWith(shardPrefix, StringComparison.Ordinal) &&
+             char.IsAsciiDigit(path[shardPrefix.Length]) &&
+             char.IsAsciiDigit(path[shardPrefix.Length + 1]) &&
+             path.EndsWith(blobSuffix, StringComparison.Ordinal));
+    }
 
     internal static bool IsDigest(string value) => value.StartsWith("sha256:", StringComparison.Ordinal) &&
         AppUpdateManifestParser.IsValidSha256(value[7..]) && value.Length == 71;

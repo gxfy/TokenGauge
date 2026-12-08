@@ -29,9 +29,13 @@
         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
           <Border x:Name="IconBadge" Width="32" Height="32" CornerRadius="10"
                   Background="{DynamicResource WarningBadgeBackground}" VerticalAlignment="Center" Margin="0,0,12,0">
-            <TextBlock x:Name="IconGlyph" Text="!" FontSize="16" FontWeight="Bold"
-                       Foreground="{DynamicResource WarningBadgeForeground}"
-                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            <Grid>
+              <TextBlock x:Name="IconGlyph" Text="!" FontSize="16" FontWeight="Bold"
+                         Foreground="{DynamicResource WarningBadgeForeground}"
+                         HorizontalAlignment="Center" VerticalAlignment="Center"/>
+              <Image x:Name="AppIcon" Source="/Assets/TokenGauge.ico" Width="26" Height="26"
+                     Visibility="Collapsed"/>
+            </Grid>
           </Border>
           <TextBlock x:Name="TitleBlock" FontSize="16" FontWeight="Bold" VerticalAlignment="Center"/>
         </StackPanel>

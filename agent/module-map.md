@@ -37,7 +37,7 @@ src/
     Application/UpdateController.cs    # 后台检查、自动/手动下载、原子落盘缓存管理与安装前复检
     Application/CreditRuntimeChecks.cs # 四家积分页面示例交互与渲染检查
     Application/RuntimeChecks.cs       # 示例模式运行检查
-    Features/Accounts/                 # AccountRow、DashboardView、MainWindow（动态三段式侧栏与显示设置矩阵）
+    Features/Accounts/                 # AccountRow、DashboardView、MainWindow（动态侧栏、显示设置与标题栏应用菜单）
     Features/Sub2/                     # Sub2View（按管理员/普通用户自适应的通用 sub2api 只读页面）
     Features/NewApi/                   # NewApiView（按管理员/普通用户自适应的通用 New-API 页面、端点复制与签到栏）
     Features/Credits/                  # 四家共用 View、独立编辑草稿
@@ -58,7 +58,7 @@ src/
     Shared/NavIcon.cs                  # 侧栏导航项矢量图标几何与分组标签附加属性
     Shared/InputHint.cs                # 输入框模板内占位提示与可选前置图标附加属性
     Shared/MotionEffects.cs            # 极光流动、切页浮现、进度环/条增长、数字计数、玻璃聚光与流光特效
-    Shared/GlassDialog.xaml / .cs      # 空间毛玻璃风格确认弹窗（清空记录确认、切页未保存提醒）
+    Shared/GlassDialog.xaml / .cs      # 通用提示弹窗（确认、未保存提醒、关于）
     Themes/Controls.xaml / ThemeManager.cs
     Assets/TokenGauge.ico
  tests/

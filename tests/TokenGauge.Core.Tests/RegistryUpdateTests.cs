@@ -10,10 +10,15 @@ namespace TokenGauge.Tests;
 public sealed class RegistryUpdateTests
 {
     [Theory]
-    [InlineData(false, false)]
-    [InlineData(true, false)]
-    [InlineData(false, true)]
-    public async Task PublicPackageVerifiesContentAndDoesNotForwardAuthorization(bool wrongDigest, bool untrustedRedirect)
+    [InlineData("https://pkg-containers.githubusercontent.com/ghcrblobs16/blobs/{digest}")]
+    [InlineData("https://pkg-containers.githubusercontent.com/ghcr1/blobs/{digest}")]
+    [InlineData("https://pkg-containers.githubusercontent.com/ghcrblobs16/blobs/{digest}", false, true)]
+    [InlineData("https://unexpected.example.invalid/ghcrblobs16/blobs/{digest}", true)]
+    [InlineData("https://pkg-containers.githubusercontent.com:444/ghcrblobs16/blobs/{digest}", true)]
+    [InlineData("https://pkg-containers.githubusercontent.com/ghcrblobsab/blobs/{digest}", true)]
+    [InlineData("https://pkg-containers.githubusercontent.com/ghcrblobs16/blobs/sha256:0000000000000000000000000000000000000000000000000000000000000000", true)]
+    public async Task PublicPackageVerifiesContentAndDoesNotForwardAuthorization(
+        string installerLocation, bool untrustedRedirect = false, bool wrongDigest = false)
     {
         var installer = Encoding.UTF8.GetBytes("fictional installer");
         var installerHash = Hash(installer);
@@ -56,12 +61,12 @@ public sealed class RegistryUpdateTests
                     }));
 
                 Assert.Contains(uri.AbsoluteUri, new[] { configUrl, installerUrl });
-                var cdn = untrustedRedirect && uri.AbsoluteUri == installerUrl
-                    ? "unexpected.example.invalid"
-                    : AppUpdateOrigins.RegistryCdnHost;
                 var digest = uri.AbsolutePath[AppUpdateOrigins.BlobPath.Length..];
+                var location = uri.AbsoluteUri == configUrl
+                    ? $"https://pkg-containers.githubusercontent.com/ghcrblobs01/blobs/{digest}"
+                    : installerLocation.Replace("{digest}", digest, StringComparison.Ordinal);
                 var redirect = new HttpResponseMessage(HttpStatusCode.TemporaryRedirect);
-                redirect.Headers.Location = new Uri($"https://{cdn}{AppUpdateOrigins.RegistryCdnBlobPath}{digest}?signature=sample");
+                redirect.Headers.Location = new Uri($"{location}?signature=sample");
                 return redirect;
             }
             Assert.Equal(AppUpdateOrigins.RegistryCdnHost, uri.Host);
