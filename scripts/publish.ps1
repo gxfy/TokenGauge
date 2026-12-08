@@ -31,6 +31,7 @@ $noticeText = Get-Content -LiteralPath (Join-Path $TokenGaugeRoot 'THIRD_PARTY_N
 $noticeText = $noticeText.Replace('(docs/licenses/', '(licenses/').Replace('[技能评估](docs/references/ui-skills.md)', '仓库 docs/references/ui-skills.md')
 $noticeText = $noticeText.Replace('[每日积分参考](docs/references/desktop-credits.md)', '仓库 docs/references/desktop-credits.md')
 Set-Content -LiteralPath (Join-Path $outputDirectory 'THIRD_PARTY_NOTICES.md') -Value $noticeText -Encoding utf8
+Copy-Item -LiteralPath (Join-Path $TokenGaugeRoot 'LICENSE') -Destination $outputDirectory -Force
 Copy-Item -LiteralPath (Join-Path $TokenGaugeRoot 'docs\使用说明.md') -Destination $outputDirectory -Force
 Copy-Item -LiteralPath (Join-Path $TokenGaugeRoot 'docs\licenses') -Destination $outputDirectory -Recurse -Force
 Get-ChildItem -LiteralPath $outputDirectory -Filter 'Microsoft.Web.WebView2*.xml' -File -Force | ForEach-Object { [IO.File]::Delete($_.FullName) }

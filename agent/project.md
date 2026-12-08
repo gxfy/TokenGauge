@@ -46,7 +46,9 @@
 
 ## 依赖
 
-当前运行依赖为 WebView2 SDK、.NET 桌面框架和用于豆包签到按钮的 Interop.UIAutomationClient；DPAPI 由框架提供。xUnit 和测试 SDK 仅用于开发。版本以工程文件为准，许可保存在 docs/licenses；未引入额外 UI 组件库，样式由共享 WPF 资源字典实现。
+当前运行依赖为 WebView2 SDK、.NET 桌面框架和用于豆包签到按钮的 Interop.UIAutomationClient；DPAPI 由框架提供。xUnit 和测试 SDK 仅用于开发。版本以工程文件为准，第三方许可保存在 `docs/licenses/`。未引入额外 UI 组件库，样式由共享 WPF 资源字典实现。
+
+项目采用 [MIT 许可证](../LICENSE)。安装包和便携包均随附许可证原文。
 
 ## 本地运行数据
 

@@ -890,7 +890,7 @@ public sealed partial class UpdateController : ObservableObject, IAsyncDisposabl
         var kb = bytes / 1024.0;
         if (kb < 1024) return string.Create(CultureInfo.InvariantCulture, $"{kb:0.0} KB");
         var mb = kb / 1024.0;
-        return string.Create(CultureInfo.InvariantCulture, $"{mb:0.1} MB");
+        return string.Create(CultureInfo.InvariantCulture, $"{mb:0.0} MB");
     }
 
     public ValueTask DisposeAsync()

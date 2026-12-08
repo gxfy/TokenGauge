@@ -157,7 +157,7 @@ public sealed class MonitorSettings
     public bool AccountsInTaskbar => ShowAccountsInTaskbar ?? true;
     public bool AccountsOnHover => ShowAccountsOnHover ?? true;
     public bool AutoCheckUpdatesEnabled => AutoCheckUpdates ?? true;
-    public bool AutoDownloadUpdatesEnabled => AutoDownloadUpdates ?? false;
+    public bool AutoDownloadUpdatesEnabled => AutoDownloadUpdates ?? true;
 
     public bool CreditInTaskbar(CreditProvider provider, bool legacyValue) => provider switch
     {

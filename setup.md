@@ -34,11 +34,11 @@
 
 ## 产物
 
-`artifacts/TokenGauge/TokenGauge.exe` 是本地自包含程序，目录内附使用说明、第三方通知和 `licenses/`。安装包、便携 ZIP 和更新清单默认另存到 `artifacts/release/`。这些产物不提交到 Git。
+`artifacts/TokenGauge/TokenGauge.exe` 是本地自包含程序，目录内附使用说明、项目许可证 `LICENSE`、第三方通知和 `licenses/`。安装包、便携 ZIP 和更新清单默认另存到 `artifacts/release/`。这些产物不提交到 Git。
 
 手动覆盖前，请先从托盘退出原程序。实际验证范围见 [构建记录](agent/notes/build.md)。
 
-给其他电脑使用时，复制 `artifacts/TokenGauge/` 目录；其中只有 EXE、使用说明、第三方通知和五份许可与通知文件，不带 Profile、源码或构建工具。接收者在自己的电脑上添加监控并重新登录。完整步骤与手动开机启动方式见 [使用说明](docs/使用说明.md)。
+给其他电脑使用时，复制整个 `artifacts/TokenGauge/` 目录。产物不含 Profile、源码或构建工具。接收者在自己的电脑上添加监控并重新登录。完整步骤与手动开机启动方式见 [使用说明](docs/使用说明.md)。
 
 示例运行验证（输出目录请放在系统临时目录，不保留到 artifacts）：
 

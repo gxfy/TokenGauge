@@ -278,6 +278,8 @@ Section "Install"
   IfErrors install_failed
   File "${SOURCE_DIR}\THIRD_PARTY_NOTICES.md"
   IfErrors install_failed
+  File "${SOURCE_DIR}\LICENSE"
+  IfErrors install_failed
   SetOutPath "$INSTDIR\licenses"
   IfErrors install_failed
   File /r "${SOURCE_DIR}\licenses\*.*"
@@ -388,6 +390,7 @@ Section "Uninstall"
   Delete "$INSTDIR\${APP_EXE}"
   Delete "$INSTDIR\使用说明.md"
   Delete "$INSTDIR\THIRD_PARTY_NOTICES.md"
+  Delete "$INSTDIR\LICENSE"
   Delete "$INSTDIR\Uninstall.exe"
 
   Delete "$INSTDIR\licenses\Dotnet-LICENSE.txt"

@@ -66,7 +66,7 @@ New-API 会话保存在 `newapi-sessions.bin`，记录监控 ID、来源、身�
 | `ShowDoubaoInTaskbar` / `ShowDoubaoOnHover` | false / true | 豆包积分是否轮播、是否出现在悬停弹窗 |
 | `ShowMiniMaxInTaskbar` / `ShowMiniMaxOnHover` | false / true | MiniMax Code 是否轮播、是否出现在悬停弹窗 |
 | `AutoCheckUpdates` | true | 启动后是否静默后台检查新版本（缺省按 `true` 兼容旧设置） |
-| `AutoDownloadUpdates` | false | 发现新版本时是否自动后台下载并校验安装包（缺省按 `false` 兼容旧设置） |
+| `AutoDownloadUpdates` | true | 发现新版本时是否在后台下载并校验安装包。缺省时开启，已保存的关闭设置继续生效。 |
 | `MonitorsInitialized` | null | 标记动态监控列表是否已完成首次初始化/旧版迁移 |
 | `EnabledMonitors` | null | 已启用的单例监控键列表（`trae`、`workbuddy`、`doubao`、`minimax`） |
 | `Sub2Sites` | null | 已添加的 sub2api 多站点配置列表（每项含 `Id`、`Origin`、`DisplayName`、`ShowInTaskbar`、`ShowOnHover`、`Accounts`） |

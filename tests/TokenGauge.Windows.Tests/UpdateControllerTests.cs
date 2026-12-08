@@ -10,25 +10,26 @@ namespace TokenGauge.Tests;
 public class UpdateControllerTests
 {
     [Fact]
-    public void SettingsPersistUpdatePreferencesAndKeepLegacyDefaults()
+    public void SettingsEnableUpdateDefaultsAndPreserveSavedOptOut()
     {
         var dir = CreateTempDir();
         try
         {
-            // 旧版设置文件缺少更新字段时保持默认：自动检查开、自动下载关
-            File.WriteAllText(Path.Combine(dir, "settings.json"), """{"SchemaVersion":1,"RefreshSeconds":60}""");
             var store = new Storage(false, dir);
+            Assert.True(store.LoadSettings().AutoDownloadUpdatesEnabled);
+
+            File.WriteAllText(Path.Combine(dir, "settings.json"), """{"SchemaVersion":1,"RefreshSeconds":60}""");
             var loaded = store.LoadSettings();
             Assert.True(loaded.AutoCheckUpdatesEnabled);
-            Assert.False(loaded.AutoDownloadUpdatesEnabled);
+            Assert.True(loaded.AutoDownloadUpdatesEnabled);
 
             loaded.AutoCheckUpdates = false;
-            loaded.AutoDownloadUpdates = true;
+            loaded.AutoDownloadUpdates = false;
             store.SaveSettings(loaded);
 
             var reloaded = new Storage(false, dir).LoadSettings();
             Assert.False(reloaded.AutoCheckUpdatesEnabled);
-            Assert.True(reloaded.AutoDownloadUpdatesEnabled);
+            Assert.False(reloaded.AutoDownloadUpdatesEnabled);
         }
         finally { DeleteTempDir(dir); }
     }
