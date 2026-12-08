@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/TokenGauge.Core/TokenGauge.Core.csproj" />
+    <Project Path="src/TokenGauge/TokenGauge.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/TokenGauge.Core.Tests/TokenGauge.Core.Tests.csproj" />
+    <Project Path="tests/TokenGauge.Windows.Tests/TokenGauge.Windows.Tests.csproj" />
+  </Folder>
+</Solution>

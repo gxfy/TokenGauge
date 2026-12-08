@@ -1,0 +1,2 @@
+# 保留上游许可文件原文，不将其自带空白作为项目格式错误。
+docs/licenses/*.txt -whitespace

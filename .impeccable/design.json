@@ -1,0 +1,668 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-04T15:37:20+08:00",
+  "title": "Design System: TokenGauge",
+  "extensions": {
+    "colorMeta": {
+      "accent-light": {
+        "role": "primary",
+        "displayName": "操作靛蓝 · 浅色",
+        "resource": "AccentBrush",
+        "theme": "light"
+      },
+      "accent-dark": {
+        "role": "primary",
+        "displayName": "操作靛蓝 · 深色",
+        "resource": "AccentBrush",
+        "theme": "dark"
+      },
+      "on-accent-light": {
+        "role": "primary",
+        "displayName": "主操作文字 · 浅色",
+        "resource": "OnAccentBrush",
+        "theme": "light"
+      },
+      "on-accent-dark": {
+        "role": "primary",
+        "displayName": "主操作文字 · 深色",
+        "resource": "OnAccentBrush",
+        "theme": "dark"
+      },
+      "accent-subtle-light": {
+        "role": "primary",
+        "displayName": "选中底色 · 浅色",
+        "resource": "AccentSubtleBrush",
+        "theme": "light"
+      },
+      "accent-subtle-dark": {
+        "role": "primary",
+        "displayName": "选中底色 · 深色",
+        "resource": "AccentSubtleBrush",
+        "theme": "dark"
+      },
+      "background-light": {
+        "role": "neutral",
+        "displayName": "窗口背景 · 浅色",
+        "resource": "BackgroundBrush",
+        "theme": "light"
+      },
+      "background-dark": {
+        "role": "neutral",
+        "displayName": "窗口背景 · 深色",
+        "resource": "BackgroundBrush",
+        "theme": "dark"
+      },
+      "surface-light": {
+        "role": "neutral",
+        "displayName": "内容表面 · 浅色",
+        "resource": "SurfaceBrush",
+        "theme": "light"
+      },
+      "surface-dark": {
+        "role": "neutral",
+        "displayName": "内容表面 · 深色",
+        "resource": "SurfaceBrush",
+        "theme": "dark"
+      },
+      "rail-light": {
+        "role": "neutral",
+        "displayName": "底部状态底色 · 浅色",
+        "resource": "RailBrush",
+        "theme": "light"
+      },
+      "rail-dark": {
+        "role": "neutral",
+        "displayName": "底部状态底色 · 深色",
+        "resource": "RailBrush",
+        "theme": "dark"
+      },
+      "subtle-light": {
+        "role": "neutral",
+        "displayName": "次级表面 · 浅色",
+        "resource": "SubtleBrush",
+        "theme": "light"
+      },
+      "subtle-dark": {
+        "role": "neutral",
+        "displayName": "次级表面 · 深色",
+        "resource": "SubtleBrush",
+        "theme": "dark"
+      },
+      "hover-light": {
+        "role": "neutral",
+        "displayName": "悬停底色 · 浅色",
+        "resource": "HoverBrush",
+        "theme": "light"
+      },
+      "hover-dark": {
+        "role": "neutral",
+        "displayName": "悬停底色 · 深色",
+        "resource": "HoverBrush",
+        "theme": "dark"
+      },
+      "text-light": {
+        "role": "neutral",
+        "displayName": "主要文字 · 浅色",
+        "resource": "TextBrush",
+        "theme": "light"
+      },
+      "text-dark": {
+        "role": "neutral",
+        "displayName": "主要文字 · 深色",
+        "resource": "TextBrush",
+        "theme": "dark"
+      },
+      "muted-light": {
+        "role": "neutral",
+        "displayName": "辅助文字 · 浅色",
+        "resource": "MutedBrush",
+        "theme": "light"
+      },
+      "muted-dark": {
+        "role": "neutral",
+        "displayName": "辅助文字 · 深色",
+        "resource": "MutedBrush",
+        "theme": "dark"
+      },
+      "border-light": {
+        "role": "neutral",
+        "displayName": "边界 · 浅色",
+        "resource": "BorderBrush",
+        "theme": "light"
+      },
+      "border-dark": {
+        "role": "neutral",
+        "displayName": "边界 · 深色",
+        "resource": "BorderBrush",
+        "theme": "dark"
+      },
+      "success-light": {
+        "role": "status",
+        "displayName": "正常额度 · 浅色",
+        "resource": "SuccessBrush",
+        "theme": "light"
+      },
+      "success-dark": {
+        "role": "status",
+        "displayName": "正常额度 · 深色",
+        "resource": "SuccessBrush",
+        "theme": "dark"
+      },
+      "warning-light": {
+        "role": "status",
+        "displayName": "较低额度 · 浅色",
+        "resource": "WarningBrush",
+        "theme": "light"
+      },
+      "warning-dark": {
+        "role": "status",
+        "displayName": "较低额度 · 深色",
+        "resource": "WarningBrush",
+        "theme": "dark"
+      },
+      "danger-light": {
+        "role": "status",
+        "displayName": "极低或故障 · 浅色",
+        "resource": "DangerBrush",
+        "theme": "light"
+      },
+      "danger-dark": {
+        "role": "status",
+        "displayName": "极低或故障 · 深色",
+        "resource": "DangerBrush",
+        "theme": "dark"
+      },
+      "green-badge-bg-light": {
+        "role": "category",
+        "displayName": "绿色标签底色 · 浅色",
+        "resource": "GreenBadgeBackground",
+        "theme": "light"
+      },
+      "green-badge-bg-dark": {
+        "role": "category",
+        "displayName": "绿色标签底色 · 深色",
+        "resource": "GreenBadgeBackground",
+        "theme": "dark"
+      },
+      "green-badge-text-light": {
+        "role": "category",
+        "displayName": "绿色标签文字 · 浅色",
+        "resource": "GreenBadgeForeground",
+        "theme": "light"
+      },
+      "green-badge-text-dark": {
+        "role": "category",
+        "displayName": "绿色标签文字 · 深色",
+        "resource": "GreenBadgeForeground",
+        "theme": "dark"
+      },
+      "purple-badge-bg-light": {
+        "role": "category",
+        "displayName": "紫色标签底色 · 浅色",
+        "resource": "PurpleBadgeBackground",
+        "theme": "light"
+      },
+      "purple-badge-bg-dark": {
+        "role": "category",
+        "displayName": "紫色标签底色 · 深色",
+        "resource": "PurpleBadgeBackground",
+        "theme": "dark"
+      },
+      "purple-badge-text-light": {
+        "role": "category",
+        "displayName": "紫色标签文字 · 浅色",
+        "resource": "PurpleBadgeForeground",
+        "theme": "light"
+      },
+      "purple-badge-text-dark": {
+        "role": "category",
+        "displayName": "紫色标签文字 · 深色",
+        "resource": "PurpleBadgeForeground",
+        "theme": "dark"
+      },
+      "neutral-badge-bg-light": {
+        "role": "neutral",
+        "displayName": "中性标签底色 · 浅色",
+        "resource": "NeutralBadgeBackground",
+        "theme": "light"
+      },
+      "neutral-badge-bg-dark": {
+        "role": "neutral",
+        "displayName": "中性标签底色 · 深色",
+        "resource": "NeutralBadgeBackground",
+        "theme": "dark"
+      },
+      "danger-badge-bg-light": {
+        "role": "status",
+        "displayName": "故障标签底色 · 浅色",
+        "resource": "DangerBadgeBackground",
+        "theme": "light"
+      },
+      "danger-badge-bg-dark": {
+        "role": "status",
+        "displayName": "故障标签底色 · 深色",
+        "resource": "DangerBadgeBackground",
+        "theme": "dark"
+      },
+      "taskbar-bg-light": {
+        "role": "neutral",
+        "displayName": "任务栏透明鼠标命中层 · 浅色",
+        "sourceMember": "TaskbarWindow.UpdateDisplay",
+        "theme": "light",
+        "nativeEncoding": "ARGB",
+        "alphaEncoding": "DESIGN.md 使用 CSS RRGGBBAA；WPF 使用 ARGB。alpha=1/255 保留鼠标命中，无可见面板背景。"
+      },
+      "taskbar-bg-dark": {
+        "role": "neutral",
+        "displayName": "任务栏透明鼠标命中层 · 深色",
+        "sourceMember": "TaskbarWindow.UpdateDisplay",
+        "theme": "dark",
+        "nativeEncoding": "ARGB",
+        "alphaEncoding": "alpha=1/255 保留鼠标命中，无可见面板背景。"
+      },
+      "taskbar-muted-light": {
+        "role": "neutral",
+        "displayName": "浅色透明任务栏辅助文字",
+        "sourceMember": "TaskbarWindow.UpdateDisplay"
+      },
+      "taskbar-success-light": {
+        "role": "status",
+        "displayName": "浅色透明任务栏正常额度",
+        "sourceMember": "TaskbarWindow.UpdateDisplay"
+      },
+      "taskbar-warning-light": {
+        "role": "status",
+        "displayName": "浅色透明任务栏较低额度",
+        "sourceMember": "TaskbarWindow.UpdateDisplay"
+      },
+      "taskbar-danger-light": {
+        "role": "status",
+        "displayName": "浅色透明任务栏极低额度",
+        "sourceMember": "TaskbarWindow.UpdateDisplay"
+      },
+      "taskbar-divider-light": {
+        "role": "neutral",
+        "displayName": "任务栏分隔线 · 浅色",
+        "sourceMember": "TaskbarWindow.UpdateDisplay",
+        "theme": "light"
+      },
+      "taskbar-divider-dark": {
+        "role": "neutral",
+        "displayName": "任务栏分隔线 · 深色",
+        "sourceMember": "TaskbarWindow.UpdateDisplay",
+        "theme": "dark"
+      },
+      "ring-ok-light": {
+        "role": "status",
+        "displayName": "正常额度圆弧 · 浅色",
+        "resource": "RingOkBrush",
+        "theme": "light"
+      },
+      "ring-ok-dark": {
+        "role": "status",
+        "displayName": "正常额度圆弧 · 深色",
+        "resource": "RingOkBrush",
+        "theme": "dark"
+      },
+      "ring-warn-light": {
+        "role": "status",
+        "displayName": "较低额度圆弧 · 浅色",
+        "resource": "RingWarnBrush",
+        "theme": "light"
+      },
+      "ring-warn-dark": {
+        "role": "status",
+        "displayName": "较低额度圆弧 · 深色",
+        "resource": "RingWarnBrush",
+        "theme": "dark"
+      },
+      "ring-danger-light": {
+        "role": "status",
+        "displayName": "极低额度圆弧 · 浅色",
+        "resource": "RingDangerBrush",
+        "theme": "light"
+      },
+      "ring-danger-dark": {
+        "role": "status",
+        "displayName": "极低额度圆弧 · 深色",
+        "resource": "RingDangerBrush",
+        "theme": "dark"
+      },
+      "ring-track-light": {
+        "role": "neutral",
+        "displayName": "额度环轨 · 浅色",
+        "resource": "RingTrackBrush",
+        "theme": "light"
+      },
+      "ring-track-dark": {
+        "role": "neutral",
+        "displayName": "额度环轨 · 深色",
+        "resource": "RingTrackBrush",
+        "theme": "dark"
+      },
+      "danger-wash-light": {
+        "role": "status",
+        "displayName": "低额度卡片底色 · 浅色",
+        "resource": "DangerWashBrush",
+        "theme": "light"
+      },
+      "danger-wash-dark": {
+        "role": "status",
+        "displayName": "低额度卡片底色 · 深色",
+        "resource": "DangerWashBrush",
+        "theme": "dark"
+      },
+      "rail-deep-light": {
+        "role": "neutral",
+        "displayName": "深色导航底 · 浅色",
+        "resource": "RailDeepBrush",
+        "theme": "light"
+      },
+      "rail-deep-dark": {
+        "role": "neutral",
+        "displayName": "深色导航底 · 深色",
+        "resource": "RailDeepBrush",
+        "theme": "dark"
+      },
+      "rail-text-light": {
+        "role": "neutral",
+        "displayName": "导航文字 · 浅色",
+        "resource": "RailTextBrush",
+        "theme": "light"
+      },
+      "rail-text-dark": {
+        "role": "neutral",
+        "displayName": "导航文字 · 深色",
+        "resource": "RailTextBrush",
+        "theme": "dark"
+      },
+      "rail-muted-light": {
+        "role": "neutral",
+        "displayName": "导航辅助文字 · 浅色",
+        "resource": "RailMutedBrush",
+        "theme": "light"
+      },
+      "rail-muted-dark": {
+        "role": "neutral",
+        "displayName": "导航辅助文字 · 深色",
+        "resource": "RailMutedBrush",
+        "theme": "dark"
+      },
+      "rail-active-light": {
+        "role": "neutral",
+        "displayName": "导航选中背景 · 浅色",
+        "resource": "RailActiveBrush",
+        "theme": "light"
+      },
+      "rail-active-dark": {
+        "role": "neutral",
+        "displayName": "导航选中背景 · 深色",
+        "resource": "RailActiveBrush",
+        "theme": "dark"
+      },
+      "rail-indicator-light": {
+        "role": "primary",
+        "displayName": "导航指示色 · 浅色",
+        "resource": "RailIndicatorBrush",
+        "theme": "light"
+      },
+      "rail-indicator-dark": {
+        "role": "primary",
+        "displayName": "导航指示色 · 深色",
+        "resource": "RailIndicatorBrush",
+        "theme": "dark"
+      }
+    },
+    "typographyMeta": {
+      "headline": {
+        "displayName": "页面标题",
+        "purpose": "页面标题"
+      },
+      "title": {
+        "displayName": "悬停摘要",
+        "purpose": "悬停摘要"
+      },
+      "body": {
+        "displayName": "常规文字与账号名称",
+        "purpose": "常规文字与账号名称"
+      },
+      "label": {
+        "displayName": "说明、表头与容量",
+        "purpose": "说明、表头与容量"
+      },
+      "badge": {
+        "displayName": "标签与卡片辅助文字",
+        "purpose": "标签与卡片辅助文字"
+      },
+      "hover-quota": {
+        "displayName": "悬停表额度数值",
+        "purpose": "悬停表额度数值"
+      },
+      "taskbar-name": {
+        "displayName": "任务栏名称",
+        "purpose": "任务栏名称"
+      },
+      "taskbar-quota": {
+        "displayName": "任务栏额度数值",
+        "purpose": "任务栏额度数值"
+      },
+      "taskbar-caption": {
+        "displayName": "任务栏辅助文字与悬停重置说明",
+        "purpose": "任务栏辅助文字与悬停重置说明"
+      },
+      "section": {
+        "displayName": "设置分组标题",
+        "purpose": "设置分组标题"
+      },
+      "brand": {
+        "displayName": "侧栏应用标识",
+        "purpose": "侧栏应用标识"
+      }
+    },
+    "native": {
+      "platform": "Windows WPF",
+      "unit": "DIP",
+      "serializedLengthUnit": "px",
+      "lengthConvention": "DESIGN.md 中 1px 对应一个 WPF DIP；设备像素转换仅在 Win32 边界执行。",
+      "themeBindings": {
+        "mainSystem": "AppsUseLightTheme",
+        "detailsSystem": "AppsUseLightTheme",
+        "taskbarSystem": "SystemUsesLightTheme",
+        "overrides": [
+          "System",
+          "Light",
+          "Dark"
+        ],
+        "highContrast": "Windows SystemColors"
+      },
+      "sources": [
+        "src/TokenGauge/Themes/ThemeManager.cs",
+        "src/TokenGauge/Themes/Controls.xaml",
+        "src/TokenGauge/Features/Accounts/MainWindow.xaml",
+        "src/TokenGauge/Features/Monitoring/TaskbarWindow.xaml",
+        "src/TokenGauge/Features/Monitoring/TaskbarWindow.xaml.cs",
+        "src/TokenGauge/Shared/SmoothWheelScroll.cs",
+        "src/TokenGauge/Shared/MarqueeText.cs",
+        "src/TokenGauge/Features/Accounts/AccountRow.cs",
+        "src/TokenGauge/Features/AiGateway/AiGatewayRow.cs"
+      ],
+      "componentPreview": "原生 WPF 元数据；未提供 HTML/CSS 近似预览。",
+      "reviewStatus": "卡片、圆环、悬停名称滚动与键盘行为已复核，验证和未完成项见 agent/notes/build.md；真实账号、物理输入、高对比实际切换和完整系统矩阵仍待验证。"
+    },
+    "motion": [
+      {
+        "name": "wheel-ease-out",
+        "value": "130ms; 1 - (1 - t)^3",
+        "purpose": "三个页面滚轮缓动；每 120 delta 为 45 DIP，同向累积目标，反向从当前偏移转向。",
+        "reducedMotion": "Windows ClientAreaAnimation 关闭或 HighContrast 开启时立即滚动。",
+        "cancellation": "鼠标按下、键盘输入、实际控件尺寸变化、卸载停止；内容范围变化只约束目标。",
+        "source": "src/TokenGauge/Shared/SmoothWheelScroll.cs"
+      },
+      {
+        "name": "hover-name-marquee",
+        "value": "28 DIP/s; hold start 1400ms; hold end 1200ms",
+        "purpose": "悬停名称超出 126 DIP 可视宽度时恒速往返。",
+        "reducedMotion": "客户区动画关闭或高对比开启时停止；Popup 关闭停止，重开从起点计时。",
+        "source": "src/TokenGauge/Shared/MarqueeText.cs"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "主按钮",
+      "kind": "button",
+      "refersTo": "button-primary-light",
+      "variants": [
+        "button-primary-light",
+        "button-primary-dark"
+      ],
+      "description": "主按钮的原生 WPF 实现；浅深色 token 见 DESIGN.md。",
+      "nativeType": "Button / PrimaryButton"
+    },
+    {
+      "name": "次按钮",
+      "kind": "button",
+      "refersTo": "button-secondary-light",
+      "variants": [
+        "button-secondary-light",
+        "button-secondary-dark"
+      ],
+      "description": "次按钮的原生 WPF 实现；浅深色 token 见 DESIGN.md。",
+      "nativeType": "Button"
+    },
+    {
+      "name": "文本输入",
+      "kind": "input",
+      "refersTo": "input-light",
+      "variants": [
+        "input-light",
+        "input-dark"
+      ],
+      "description": "文本输入的原生 WPF 实现；浅深色 token 见 DESIGN.md。",
+      "nativeType": "TextBox"
+    },
+    {
+      "name": "导航选中项",
+      "kind": "nav",
+      "refersTo": "navigation-selected-light",
+      "variants": [
+        "navigation-selected-light",
+        "navigation-selected-dark"
+      ],
+      "description": "导航选中项的原生 WPF 实现；浅深色 token 见 DESIGN.md。",
+      "nativeType": "TabItem"
+    },
+    {
+      "name": "绿色标签",
+      "kind": "chip",
+      "refersTo": "badge-green-light",
+      "variants": [
+        "badge-green-light",
+        "badge-green-dark"
+      ],
+      "description": "绿色标签的原生 WPF 实现；浅深色 token 见 DESIGN.md。",
+      "nativeType": "Border / GreenBadge"
+    },
+    {
+      "name": "紫色标签",
+      "kind": "chip",
+      "refersTo": "badge-purple-light",
+      "variants": [
+        "badge-purple-light",
+        "badge-purple-dark"
+      ],
+      "description": "紫色标签的原生 WPF 实现；浅深色 token 见 DESIGN.md。",
+      "nativeType": "Border / PurpleBadge"
+    },
+    {
+      "name": "设置分组",
+      "kind": "card",
+      "refersTo": "setting-panel-light",
+      "variants": [
+        "setting-panel-light",
+        "setting-panel-dark"
+      ],
+      "description": "设置分组的原生 WPF 实现；浅深色 token 见 DESIGN.md。",
+      "nativeType": "Border"
+    },
+    {
+      "name": "AI 余额主卡",
+      "kind": "card",
+      "refersTo": "setting-panel-light",
+      "variants": [
+        "setting-panel-light",
+        "setting-panel-dark"
+      ],
+      "description": "复用现有表面、边界和标签；余额使用唯一大数字，套餐与时段右对齐。",
+      "nativeType": "MainWindow AI 余额页 / Border"
+    },
+    {
+      "name": "任务栏条",
+      "kind": "custom",
+      "refersTo": "taskbar-light",
+      "variants": [
+        "taskbar-light",
+        "taskbar-dark"
+      ],
+      "description": "透明任务栏，右对齐名称与单个 5h 圆环；AI 余额复用骨架，双击或右键打开主界面，高对比使用系统实色。",
+      "nativeType": "TaskbarWindow.Bar"
+    },
+    {
+      "name": "悬停详情表",
+      "kind": "custom",
+      "refersTo": "details-light",
+      "variants": [
+        "details-light",
+        "details-dark"
+      ],
+      "description": "悬停详情按监控条实际宽度水平居中，优先上方 8 DIP，屏幕边缘水平避让；正常与示例模式共用 WPF 自定义定位。浅深色 token 见 DESIGN.md。",
+      "nativeType": "TaskbarWindow.DetailsBody"
+    }
+  ],
+  "narrative": {
+    "northStar": "清晰、克制的 Windows 额度工具",
+    "overview": "主窗口使用深靛蓝侧栏、两列账号卡片、双额度圆环与概览，支持简称编辑、AI 余额和设置；任务栏用于余光读取，悬停表展示全部已选账号。沿用管理面板的中性表面与靛蓝操作色，具体尺寸和交互以当前原生 WPF 实现为准。\n\n用户已选择默认跟随系统，并提供浅色、深色两套。此规范从当前原生实现提取，记录本轮已完成的布局；主题选择不代表用户已经验收新的布局。具体交互以 [界面与交互规格](agent/ui-spec.md) 为准，产品事实见 [产品规格](agent/product.md)，本轮方向和验收边界见 [重设计记录](agent/design/desktop-redesign.md)。",
+    "keyCharacteristics": [
+      "账号卡片成对展示 5h / 7d 圆环，容量、状态、简称与倒计时各有固定位置。",
+      "靛蓝色表达操作与选中，绿、黄、红表达额度档位；数字和状态文字始终保留。",
+      "主窗口、设置与悬停表保持不透明，用表面色和细边界区分层次。",
+      "任务栏保持固定宽度，右对齐名称与单个 5h 圆环；AI 余额进入同一轮播，悬停暂停，旧数据使用文字标记。"
+    ],
+    "rules": [
+      {
+        "name": "The 主题分开解析 Rule",
+        "body": "主窗口和悬停表的 `System` 读取 Windows `AppsUseLightTheme`；任务栏条的 `System` 读取 `SystemUsesLightTheme`。两类偏好均可独立选 `Light` 或 `Dark`。高对比模式优先 `SystemColors.Window`、`WindowText`、`Highlight`、`HighlightText`，装饰色让位于系统资源。",
+        "section": "colors"
+      },
+      {
+        "name": "The 状态有文字 Rule",
+        "body": "颜色不能代替剩余数字、旧数据、失败原因或最后成功时间。卡片和悬停表保留状态文字；任务栏旧数据写在名称下方的独立辅助行，以较低额度色强调，长简称省略时仍能读到旧数据标记。",
+        "section": "colors"
+      },
+      {
+        "name": "The 数字位置稳定 Rule",
+        "body": "额度与容量使用 `Typography.NumeralAlignment=\"Tabular\"` 和固定列；名称使用正常 UI 字体。检查 `0%`、`9.9%`、`100%`、`—` 与长简称时保持额度列位置，不随轮播改变条宽。",
+        "section": "typography"
+      },
+      {
+        "name": "The 编辑不中断 Rule",
+        "body": "刷新、轮播和倒计时只更新相关内容，不无条件重建列表。简称编辑保留输入框、焦点、光标与输入状态，离开输入框后保存；搜索隐藏行不清除其勾选。",
+        "section": "layout"
+      }
+    ],
+    "dos": [
+      "**Do** 从动态资源取语义色；主窗口与任务栏分别解析系统主题，高对比使用 Windows 资源。",
+      "**Do** 保持两列额度、状态文字和倒计时的固定位置，用数字与文字共同表达状态。",
+      "**Do** 让编辑、勾选和滚动状态在刷新期间保持稳定，简称失焦后保存。",
+      "**Do** 检查长名称、长简称、100%、未知、旧数据、空列表和最小窗口，并注明主题、缩放、示例或真实数据、验证方式。",
+      "**Do** 采用原生控件和许可明确的资源；新的动画若确有必要，应尊重系统减少动态设置。"
+    ],
+    "donts": [
+      "**Don't** 把缺失或查询失败显示为满额，或在重置倒计时到期后自行增加额度。",
+      "**Don't** 用类别标签颜色代替账号状态，也不让长简称吞掉旧数据标记。",
+      "**Don't** 缩小正文来硬塞任务栏；空位不足时按既定下限隐藏，并保留托盘入口。",
+      "**Don't** 在悬停行叠加阴影、玻璃或装饰动画，也不加入与监控无关的指标。",
+      "**Don't** 把 WPF 渲染图、模拟截图浮层或单次定位成功写成真实业务、用户视觉验收或完整系统兼容结论。"
+    ]
+  }
+}

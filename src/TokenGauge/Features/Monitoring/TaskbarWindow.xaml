@@ -1,0 +1,479 @@
+<Window x:Class="TokenGauge.TaskbarWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:TokenGauge"
+        Width="340" Height="36" WindowStyle="None" ResizeMode="NoResize"
+        AllowsTransparency="True" Background="Transparent" ShowInTaskbar="False"
+        ShowActivated="False" Topmost="True" UseLayoutRounding="True" SnapsToDevicePixels="True"
+        FocusVisualStyle="{x:Null}">
+  <Grid>
+    <!-- 外层全透明无框，只保留右侧一枚精致磨砂玻璃微胶囊 -->
+    <Border x:Name="Bar" Background="Transparent" Padding="0,2,2,2"
+            MouseEnter="Bar_Enter" MouseLeave="Bar_Leave"
+            MouseRightButtonUp="OpenMain" MouseLeftButtonDown="Bar_LeftButtonDown"
+            AutomationProperties.Name="TokenGauge 任务栏监控"
+            AutomationProperties.HelpText="双击或右键打开主界面，悬停查看已选账号、站点摘要和积分。">
+      <Border x:Name="GlassPill" HorizontalAlignment="Right" VerticalAlignment="Center"
+              Height="32" CornerRadius="15" BorderThickness="1" Padding="13,0,13,0"
+              Cursor="Hand">
+        <Grid VerticalAlignment="Center">
+          <Grid x:Name="PillContent" VerticalAlignment="Center">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="Auto"/>
+              <ColumnDefinition Width="Auto"/>
+              <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+
+            <!-- 左区：呼吸发光状态微点 + 名称 + 副信息 -->
+            <StackPanel Grid.Column="0" VerticalAlignment="Center" HorizontalAlignment="Right">
+              <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                <Grid Width="10" Height="10" VerticalAlignment="Center" Margin="0,0.5,5,0">
+                  <Ellipse x:Name="StatusHalo" Width="7" Height="7" Opacity="0.36"
+                           HorizontalAlignment="Center" VerticalAlignment="Center" local:MotionEffects.PulseDot="True"/>
+                  <Ellipse x:Name="StatusDot" Width="5.5" Height="5.5" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                </Grid>
+                <TextBlock x:Name="AccountName" FontSize="11.5" FontWeight="SemiBold"
+                           LineHeight="13.5" LineStackingStrategy="BlockLineHeight"
+                           TextTrimming="CharacterEllipsis" MaxWidth="166" HorizontalAlignment="Right"/>
+              </StackPanel>
+              <TextBlock x:Name="AccountMeta" FontSize="9.5"
+                         LineHeight="11.5" LineStackingStrategy="BlockLineHeight"
+                         TextTrimming="CharacterEllipsis" Margin="0,1,0,0" MaxWidth="174" HorizontalAlignment="Right"/>
+            </StackPanel>
+
+            <!-- 发丝分隔线 -->
+            <Border x:Name="NameDivider" Grid.Column="1" Width="1" Height="16"
+                    Margin="9,0,9,0" VerticalAlignment="Center"/>
+
+            <!-- 右区：20x20 精雕微环 + 清锐等宽数值 -->
+            <StackPanel x:Name="MetricArea" Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+              <Grid x:Name="RingArea" Width="20" Height="20" Margin="0,0,7,0" VerticalAlignment="Center">
+                <Ellipse x:Name="RingTrack" Width="20" Height="20" StrokeThickness="2.4" Fill="Transparent"/>
+                <Ellipse x:Name="RingArc" Width="20" Height="20" StrokeThickness="2.4" Fill="Transparent"
+                         local:MotionEffects.AnimateRing="True"
+                         StrokeStartLineCap="Round" StrokeEndLineCap="Round" RenderTransformOrigin="0.5,0.5">
+                  <Ellipse.RenderTransform><RotateTransform Angle="-90"/></Ellipse.RenderTransform>
+                </Ellipse>
+              </Grid>
+              <StackPanel VerticalAlignment="Center" HorizontalAlignment="Left">
+                <TextBlock x:Name="QuotaText" FontSize="13" FontWeight="Bold"
+                           LineHeight="14.5" LineStackingStrategy="BlockLineHeight"
+                           MaxWidth="106" TextTrimming="CharacterEllipsis"
+                           Typography.NumeralAlignment="Tabular"/>
+                <TextBlock x:Name="QuotaLabel" Text="5H 剩余" FontSize="8.5" FontWeight="SemiBold"
+                           LineHeight="10" LineStackingStrategy="BlockLineHeight" Margin="0,1,0,0"/>
+              </StackPanel>
+            </StackPanel>
+          </Grid>
+
+          <!-- 无轮播内容时的双峰电脉冲微动画（无文字、光迹仅从前端进入并从尾端消失循环） -->
+          <Grid x:Name="IdlePulseHost" Width="72" Height="22" VerticalAlignment="Center"
+                HorizontalAlignment="Center" Visibility="Collapsed"
+                local:MotionEffects.PulseTrace="True">
+            <Grid.OpacityMask>
+              <LinearGradientBrush StartPoint="0,0.5" EndPoint="1,0.5">
+                <GradientStop Color="#00FFFFFF" Offset="0"/>
+                <GradientStop Color="#FFFFFFFF" Offset="0.16"/>
+                <GradientStop Color="#FFFFFFFF" Offset="0.84"/>
+                <GradientStop Color="#00FFFFFF" Offset="1"/>
+              </LinearGradientBrush>
+            </Grid.OpacityMask>
+            <Path x:Name="IdlePulseTrack" Tag="PulseTrack"
+                  Data="M 0,12.5 L 22,12.5 L 25.5,5.4 L 28.5,16.0 L 31.2,12.5 L 38.8,12.5 L 43.2,2.2 L 46.8,19.0 L 50.2,12.5 L 72,12.5"
+                  StrokeThickness="1.25" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
+            <Path x:Name="IdlePulseOuterGlow" Tag="PulseSweep"
+                  Data="M 0,12.5 L 22,12.5 L 25.5,5.4 L 28.5,16.0 L 31.2,12.5 L 38.8,12.5 L 43.2,2.2 L 46.8,19.0 L 50.2,12.5 L 72,12.5"
+                  StrokeThickness="5.2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeDashCap="Round" StrokeLineJoin="Round"/>
+            <Path x:Name="IdlePulseMidGlow" Tag="PulseSweep"
+                  Data="M 0,12.5 L 22,12.5 L 25.5,5.4 L 28.5,16.0 L 31.2,12.5 L 38.8,12.5 L 43.2,2.2 L 46.8,19.0 L 50.2,12.5 L 72,12.5"
+                  StrokeThickness="2.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeDashCap="Round" StrokeLineJoin="Round"/>
+            <Path x:Name="IdlePulseCore" Tag="PulseSweep"
+                  Data="M 0,12.5 L 22,12.5 L 25.5,5.4 L 28.5,16.0 L 31.2,12.5 L 38.8,12.5 L 43.2,2.2 L 46.8,19.0 L 50.2,12.5 L 72,12.5"
+                  StrokeThickness="1.45" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeDashCap="Round" StrokeLineJoin="Round"/>
+          </Grid>
+        </Grid>
+      </Border>
+    </Border>
+
+    <!-- 空间极光毛玻璃悬停详情浮层 -->
+    <Popup x:Name="Details" PlacementTarget="{Binding ElementName=Bar}" Placement="Custom"
+           AllowsTransparency="True" StaysOpen="True" PopupAnimation="None">
+      <Border x:Name="DetailsBody"
+              Background="{DynamicResource PopoverGlassBrush}"
+              BorderBrush="{DynamicResource GlassHeroBorderBrush}" BorderThickness="1"
+              CornerRadius="16" Width="560" MaxHeight="520" ClipToBounds="True"
+              MouseEnter="Details_Enter" MouseLeave="Bar_Leave" MouseRightButtonUp="OpenMain">
+        <Grid x:Name="DetailsContent">
+          <!-- 浮层氛围极光底层 -->
+          <Grid IsHitTestVisible="False" ClipToBounds="True" Opacity="0.65">
+            <Ellipse Width="340" Height="240" HorizontalAlignment="Left" VerticalAlignment="Top"
+                     Margin="-110,-120,0,0" Fill="{DynamicResource AmbientGlowPrimary}"/>
+            <Ellipse Width="300" Height="220" HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                     Margin="0,0,-100,-110" Fill="{DynamicResource AmbientGlowSecondary}"/>
+          </Grid>
+
+          <Grid>
+            <Grid.RowDefinitions>
+              <RowDefinition Height="Auto"/>
+              <RowDefinition Height="Auto"/>
+              <RowDefinition Height="*"/>
+              <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+
+            <!-- 浮层顶栏 -->
+            <Grid Margin="18,14,18,12">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition/>
+                <ColumnDefinition Width="Auto"/>
+              </Grid.ColumnDefinitions>
+              <StackPanel VerticalAlignment="Center">
+                <TextBlock Text="{Binding HoverSummary}" FontSize="15.5" FontWeight="Bold"/>
+                <TextBlock Text="账号显示剩余百分比 · 余额与积分按原单位展示"
+                           Foreground="{DynamicResource MutedBrush}" FontSize="11" Margin="0,3,0,0"/>
+              </StackPanel>
+              <Border Grid.Column="1" Background="{DynamicResource AccentSubtleBrush}"
+                      CornerRadius="10" Padding="10,4.5" VerticalAlignment="Center">
+                <StackPanel Orientation="Horizontal">
+                  <Grid Width="9" Height="9" VerticalAlignment="Center" Margin="0,0,6,0">
+                    <Ellipse Width="9" Height="9" Fill="{DynamicResource AccentBrush}" Opacity="0.35" local:MotionEffects.PulseDot="True"/>
+                    <Ellipse Width="5.5" Height="5.5" Fill="{DynamicResource AccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                  </Grid>
+                  <TextBlock Text="轮播已暂停" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}"/>
+                </StackPanel>
+              </Border>
+            </Grid>
+
+            <!-- 资产与积分摘要表头 -->
+            <Border x:Name="AssetTableHeader" Grid.Row="1" Background="{DynamicResource SubtleBrush}"
+                    BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,1,0,1" Padding="18,7">
+              <Border.Style>
+                <Style TargetType="Border">
+                  <Setter Property="Visibility" Value="Collapsed"/>
+                  <Style.Triggers>
+                    <DataTrigger Binding="{Binding HasHoverAssetRows}" Value="True">
+                      <Setter Property="Visibility" Value="Visible"/>
+                    </DataTrigger>
+                  </Style.Triggers>
+                </Style>
+              </Border.Style>
+              <Grid>
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="154"/>
+                  <ColumnDefinition Width="58"/>
+                  <ColumnDefinition Width="78"/>
+                  <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="名称" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource MutedBrush}"/>
+                <TextBlock Grid.Column="1" Text="类型" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource MutedBrush}"/>
+                <TextBlock Grid.Column="2" Text="状态" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource MutedBrush}"/>
+                <TextBlock Grid.Column="3" Text="余额" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource MutedBrush}" HorizontalAlignment="Right"/>
+              </Grid>
+            </Border>
+
+            <!-- 滚区主体 -->
+            <Grid Grid.Row="2">
+              <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <StackPanel>
+                  <!-- 普通用户 sub2 站点摘要行 -->
+                  <ItemsControl ItemsSource="{Binding HoverSub2UserSites}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate>
+                        <Border BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,0,0,1" ToolTip="{Binding HeroSummary}">
+                          <Border.Style>
+                            <Style TargetType="Border">
+                              <Setter Property="Background" Value="Transparent"/>
+                              <Style.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                  <Setter Property="Background" Value="{DynamicResource HoverBrush}"/>
+                                </Trigger>
+                              </Style.Triggers>
+                            </Style>
+                          </Border.Style>
+                          <Grid Margin="18,10">
+                            <Grid.ColumnDefinitions>
+                              <ColumnDefinition Width="154"/>
+                              <ColumnDefinition Width="58"/>
+                              <ColumnDefinition Width="78"/>
+                              <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Margin="0,0,8,0" VerticalAlignment="Center">
+                              <StackPanel Orientation="Horizontal">
+                                <Ellipse Width="6.5" Height="6.5" Fill="{Binding StatusDotBrush}" VerticalAlignment="Center" Margin="0,0,7,0"/>
+                                <TextBlock Text="{Binding DisplayTitle}" FontSize="12.5" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                              </StackPanel>
+                              <TextBlock Text="{Binding AccountIdentityText}" Foreground="{DynamicResource MutedBrush}"
+                                         FontSize="10" Margin="13.5,2,0,0" TextTrimming="CharacterEllipsis"/>
+                            </StackPanel>
+                            <Border Grid.Column="1" Background="{DynamicResource SubtleBrush}" CornerRadius="6"
+                                    Padding="6,2" HorizontalAlignment="Left" VerticalAlignment="Center">
+                              <TextBlock Text="sub2" FontSize="10" Foreground="{DynamicResource MutedBrush}"/>
+                            </Border>
+                            <Border Grid.Column="2" Style="{StaticResource Badge}" Background="{Binding UserHoverBadgeBackground}"
+                                    VerticalAlignment="Center" HorizontalAlignment="Left">
+                              <TextBlock Text="{Binding UserHoverStateText}" Style="{StaticResource BadgeText}" Foreground="{Binding UserHoverBadgeForeground}"/>
+                            </Border>
+                            <StackPanel Grid.Column="3" HorizontalAlignment="Right" VerticalAlignment="Center">
+                              <TextBlock Text="{Binding UserHoverPrimaryValue}" FontSize="15" FontWeight="Bold"
+                                         HorizontalAlignment="Right" Typography.NumeralAlignment="Tabular"/>
+                              <TextBlock Text="{Binding UserHoverDetailText}" FontSize="9.5" Foreground="{DynamicResource MutedBrush}"
+                                         HorizontalAlignment="Right" TextTrimming="CharacterEllipsis" Margin="0,2,0,0"/>
+                            </StackPanel>
+                          </Grid>
+                        </Border>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+
+                  <!-- New-API 站点摘要行 -->
+                  <ItemsControl ItemsSource="{Binding HoverNewApiSites}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate>
+                        <Border BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,0,0,1" ToolTip="{Binding HeroSummary}">
+                          <Border.Style>
+                            <Style TargetType="Border">
+                              <Setter Property="Background" Value="Transparent"/>
+                              <Style.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                  <Setter Property="Background" Value="{DynamicResource HoverBrush}"/>
+                                </Trigger>
+                              </Style.Triggers>
+                            </Style>
+                          </Border.Style>
+                          <Grid Margin="18,10">
+                            <Grid.ColumnDefinitions>
+                              <ColumnDefinition Width="154"/>
+                              <ColumnDefinition Width="58"/>
+                              <ColumnDefinition Width="78"/>
+                              <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Margin="0,0,8,0" VerticalAlignment="Center">
+                              <StackPanel Orientation="Horizontal">
+                                <Ellipse Width="6.5" Height="6.5" Fill="{Binding StatusDotBrush}" VerticalAlignment="Center" Margin="0,0,7,0"/>
+                                <TextBlock Text="{Binding DisplayTitle}" FontSize="12.5" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                              </StackPanel>
+                              <TextBlock Text="{Binding AccountIdentityText}" Foreground="{DynamicResource MutedBrush}"
+                                         FontSize="10" Margin="13.5,2,0,0" TextTrimming="CharacterEllipsis"/>
+                            </StackPanel>
+                            <Border Grid.Column="1" Background="{DynamicResource SubtleBrush}" CornerRadius="6"
+                                    Padding="5,2" HorizontalAlignment="Left" VerticalAlignment="Center">
+                              <TextBlock Text="New-API" FontSize="9.5" Foreground="{DynamicResource MutedBrush}"/>
+                            </Border>
+                            <Border Grid.Column="2" Style="{StaticResource Badge}" Background="{Binding HoverBadgeBackground}"
+                                    VerticalAlignment="Center" HorizontalAlignment="Left">
+                              <TextBlock Text="{Binding HoverStateText}" Style="{StaticResource BadgeText}" Foreground="{Binding HoverBadgeForeground}"/>
+                            </Border>
+                            <StackPanel Grid.Column="3" HorizontalAlignment="Right" VerticalAlignment="Center">
+                              <TextBlock Text="{Binding HoverPrimaryValue}" FontSize="15" FontWeight="Bold"
+                                         HorizontalAlignment="Right" Typography.NumeralAlignment="Tabular"/>
+                              <TextBlock Text="{Binding HoverDetailText}" FontSize="9.5" Foreground="{DynamicResource MutedBrush}"
+                                         HorizontalAlignment="Right" TextTrimming="CharacterEllipsis" Margin="0,2,0,0"/>
+                            </StackPanel>
+                          </Grid>
+                        </Border>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+
+                  <!-- 积分行 -->
+                  <ItemsControl ItemsSource="{Binding VisibleCredits}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate>
+                        <Border BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,0,0,1" ToolTip="{Binding UpdatedText}">
+                          <Border.Style>
+                            <Style TargetType="Border">
+                              <Setter Property="Visibility" Value="Collapsed"/>
+                              <Setter Property="Background" Value="Transparent"/>
+                              <Style.Triggers>
+                                <DataTrigger Binding="{Binding HasDisplayValue}" Value="True">
+                                  <Setter Property="Visibility" Value="Visible"/>
+                                </DataTrigger>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                  <Setter Property="Background" Value="{DynamicResource HoverBrush}"/>
+                                </Trigger>
+                              </Style.Triggers>
+                            </Style>
+                          </Border.Style>
+                          <Grid Margin="18,10">
+                            <Grid.ColumnDefinitions>
+                              <ColumnDefinition Width="154"/>
+                              <ColumnDefinition Width="58"/>
+                              <ColumnDefinition Width="78"/>
+                              <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Margin="0,0,8,0" VerticalAlignment="Center">
+                              <StackPanel Orientation="Horizontal">
+                                <Ellipse Width="6.5" Height="6.5" Fill="{Binding StatusDotBrush}" VerticalAlignment="Center" Margin="0,0,7,0"/>
+                                <TextBlock Text="{Binding ProviderName}" FontSize="12.5" FontWeight="SemiBold"/>
+                              </StackPanel>
+                              <TextBlock Text="{Binding AccountName}" Foreground="{DynamicResource MutedBrush}"
+                                         FontSize="10" Margin="13.5,2,0,0" TextTrimming="CharacterEllipsis"/>
+                            </StackPanel>
+                            <Border Grid.Column="1" Background="{DynamicResource SubtleBrush}" CornerRadius="6"
+                                    Padding="6,2" HorizontalAlignment="Left" VerticalAlignment="Center">
+                              <TextBlock Text="积分" FontSize="10" Foreground="{DynamicResource MutedBrush}"/>
+                            </Border>
+                            <Border Grid.Column="2" Style="{StaticResource Badge}" HorizontalAlignment="Left" VerticalAlignment="Center">
+                              <TextBlock Text="{Binding StatusText}" Style="{StaticResource BadgeText}"/>
+                            </Border>
+                            <StackPanel Grid.Column="3" HorizontalAlignment="Right" VerticalAlignment="Center">
+                              <TextBlock Text="{Binding BalanceText}" FontSize="15" FontWeight="Bold"
+                                         HorizontalAlignment="Right" Typography.NumeralAlignment="Tabular"/>
+                              <TextBlock Text="{Binding UpdatedText}" FontSize="9.5" Foreground="{DynamicResource MutedBrush}"
+                                         HorizontalAlignment="Right" TextTrimming="CharacterEllipsis" Margin="0,2,0,0"/>
+                            </StackPanel>
+                          </Grid>
+                        </Border>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+
+                  <!-- sub2 账号明细区 -->
+                  <StackPanel x:Name="AccountDetailsSection">
+                    <StackPanel.Style>
+                      <Style TargetType="StackPanel">
+                        <Setter Property="Visibility" Value="Collapsed"/>
+                        <Style.Triggers>
+                          <DataTrigger Binding="{Binding IsAccountsHoverEnabled}" Value="True">
+                            <Setter Property="Visibility" Value="Visible"/>
+                          </DataTrigger>
+                        </Style.Triggers>
+                      </Style>
+                    </StackPanel.Style>
+
+                    <Border Background="{DynamicResource SubtleBrush}"
+                            BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,1,0,1" Padding="18,7">
+                      <Grid>
+                        <Grid.ColumnDefinitions>
+                          <ColumnDefinition Width="136"/>
+                          <ColumnDefinition Width="62"/>
+                          <ColumnDefinition Width="54"/>
+                          <ColumnDefinition Width="64"/>
+                          <ColumnDefinition Width="96"/>
+                          <ColumnDefinition Width="96"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="账号" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource MutedBrush}"/>
+                        <TextBlock Grid.Column="1" Text="套餐" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource MutedBrush}"/>
+                        <TextBlock Grid.Column="2" Text="容量" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource MutedBrush}"/>
+                        <TextBlock Grid.Column="3" Text="状态" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource MutedBrush}"/>
+                        <TextBlock Grid.Column="4" Text="5h 剩余" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource MutedBrush}"/>
+                        <TextBlock Grid.Column="5" Text="7d 剩余" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource MutedBrush}"/>
+                      </Grid>
+                    </Border>
+
+                    <ItemsControl x:Name="SelectedAccountItems" ItemsSource="{Binding HoverAccounts}">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                          <Border BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,0,0,1" Padding="18,10">
+                            <Border.Style>
+                              <Style TargetType="Border">
+                                <Setter Property="Background" Value="Transparent"/>
+                                <Style.Triggers>
+                                  <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter Property="Background" Value="{DynamicResource HoverBrush}"/>
+                                  </Trigger>
+                                </Style.Triggers>
+                              </Style>
+                            </Border.Style>
+                            <Border.ToolTip>
+                              <ToolTip>
+                                <StackPanel MaxWidth="420">
+                                  <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                  <TextBlock Text="{Binding AccountLabel}" Style="{StaticResource Muted}" Margin="0,3,0,8"/>
+                                  <TextBlock Text="{Binding FiveHourUsed}"/>
+                                  <TextBlock Text="{Binding FiveHourReset}" Foreground="{DynamicResource MutedBrush}" FontSize="11.5"/>
+                                  <TextBlock Text="{Binding SevenDayUsed}" Margin="0,7,0,0"/>
+                                  <TextBlock Text="{Binding SevenDayReset}" Foreground="{DynamicResource MutedBrush}" FontSize="11.5"/>
+                                  <TextBlock Text="{Binding StateDetail}" TextWrapping="Wrap" Margin="0,9,0,0" Foreground="{DynamicResource MutedBrush}" FontSize="11.5"/>
+                                </StackPanel>
+                              </ToolTip>
+                            </Border.ToolTip>
+                            <Grid>
+                              <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="136"/>
+                                <ColumnDefinition Width="62"/>
+                                <ColumnDefinition Width="54"/>
+                                <ColumnDefinition Width="64"/>
+                                <ColumnDefinition Width="96"/>
+                                <ColumnDefinition Width="96"/>
+                              </Grid.ColumnDefinitions>
+                              <StackPanel Margin="0,0,10,0" VerticalAlignment="Center">
+                                <ScrollViewer Width="126" HorizontalAlignment="Left"
+                                              HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled"
+                                              Focusable="False" ToolTip="{Binding DisplayName}"
+                                              AutomationProperties.Name="{Binding DisplayName}"
+                                              local:MarqueeText.Enabled="True">
+                                  <TextBlock Text="{Binding DisplayName}" FontSize="12.5" FontWeight="SemiBold"
+                                             TextWrapping="NoWrap" VerticalAlignment="Center"/>
+                                </ScrollViewer>
+                                <TextBlock Text="{Binding Groups}" FontSize="10" Foreground="{DynamicResource MutedBrush}"
+                                           Margin="0,2,0,0" TextTrimming="CharacterEllipsis"/>
+                              </StackPanel>
+                              <TextBlock Grid.Column="1" Text="{Binding PlanText}" FontSize="11"
+                                         Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Center"
+                                         TextTrimming="CharacterEllipsis"/>
+                              <TextBlock Grid.Column="2" Text="{Binding CapacityText}" FontSize="11.5" FontWeight="SemiBold"
+                                         VerticalAlignment="Center" Typography.NumeralAlignment="Tabular"/>
+                              <StackPanel Grid.Column="3" VerticalAlignment="Center">
+                                <StackPanel Orientation="Horizontal">
+                                  <Ellipse Width="5.5" Height="5.5" Fill="{Binding StatusForeground}" VerticalAlignment="Center" Margin="0,0,4.5,0"/>
+                                  <TextBlock Text="{Binding StatusText}" FontSize="11" FontWeight="SemiBold" Foreground="{Binding StatusForeground}"/>
+                                </StackPanel>
+                                <TextBlock Text="{Binding StateText}" FontSize="9.5" Foreground="{DynamicResource MutedBrush}"
+                                           Margin="10,2,0,0" TextTrimming="CharacterEllipsis"/>
+                              </StackPanel>
+                              <StackPanel Grid.Column="4" VerticalAlignment="Center" Margin="0,0,14,0" ToolTip="{Binding FiveHourReset}">
+                                <Grid>
+                                  <TextBlock local:MotionEffects.AnimatedText="{Binding FiveHourText}" Foreground="{Binding FiveHourBrush}"
+                                             FontSize="13.5" FontWeight="Bold" Typography.NumeralAlignment="Tabular"/>
+                                  <TextBlock Text="{Binding FiveHourCountdown}" Foreground="{DynamicResource MutedBrush}"
+                                             FontSize="9.5" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,0,1"/>
+                                </Grid>
+                                <ProgressBar Value="{Binding FiveHourValue, Mode=OneWay}" Maximum="100" local:MotionEffects.AnimateBar="True"
+                                             Foreground="{Binding FiveHourBrush}" Height="3.5" Margin="0,4,0,0"/>
+                              </StackPanel>
+                              <StackPanel Grid.Column="5" VerticalAlignment="Center" ToolTip="{Binding SevenDayReset}">
+                                <Grid>
+                                  <TextBlock local:MotionEffects.AnimatedText="{Binding SevenDayText}" Foreground="{Binding SevenDayBrush}"
+                                             FontSize="13.5" FontWeight="Bold" Typography.NumeralAlignment="Tabular"/>
+                                  <TextBlock Text="{Binding SevenDayCountdown}" Foreground="{DynamicResource MutedBrush}"
+                                             FontSize="9.5" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,0,1"/>
+                                </Grid>
+                                <ProgressBar Value="{Binding SevenDayValue, Mode=OneWay}" Maximum="100" local:MotionEffects.AnimateBar="True"
+                                             Foreground="{Binding SevenDayBrush}" Height="3.5" Margin="0,4,0,0"/>
+                              </StackPanel>
+                            </Grid>
+                          </Border>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                    <TextBlock x:Name="EmptySelectionHint" Text="{Binding HoverEmptyText}" TextWrapping="Wrap"
+                               Margin="18,20" FontSize="12" Foreground="{DynamicResource MutedBrush}">
+                      <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                          <Setter Property="Visibility" Value="Collapsed"/>
+                          <Style.Triggers>
+                            <DataTrigger Binding="{Binding HoverAccounts.Count}" Value="0">
+                              <Setter Property="Visibility" Value="Visible"/>
+                            </DataTrigger>
+                          </Style.Triggers>
+                        </Style>
+                      </TextBlock.Style>
+                    </TextBlock>
+                  </StackPanel>
+                </StackPanel>
+              </ScrollViewer>
+            </Grid>
+
+            <!-- 浮层磨砂底栏 -->
+            <Border Grid.Row="3" Padding="18,9" Background="{DynamicResource SubtleBrush}"
+                    BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,1,0,0"
+                    CornerRadius="0,0,15,15" VerticalAlignment="Bottom">
+              <TextBlock Text="悬停暂停轮播 · 双击或右键打开主界面" Foreground="{DynamicResource MutedBrush}" FontSize="10.5"/>
+            </Border>
+          </Grid>
+        </Grid>
+      </Border>
+    </Popup>
+  </Grid>
+</Window>

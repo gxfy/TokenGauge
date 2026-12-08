@@ -1,0 +1,56 @@
+<Window x:Class="TokenGauge.NewApiLoginWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:wv="clr-namespace:Microsoft.Web.WebView2.Wpf;assembly=Microsoft.Web.WebView2.Wpf"
+        Style="{StaticResource {x:Type Window}}"
+        Title="登录 New-API 站点" Width="1000" Height="760" MinWidth="700" MinHeight="560"
+        WindowStartupLocation="CenterOwner" Icon="/Assets/TokenGauge.ico">
+  <Grid>
+    <Grid IsHitTestVisible="False" ClipToBounds="True">
+      <Rectangle Fill="{DynamicResource WindowBackdropTintBrush}"/>
+      <Ellipse Width="580" Height="400" HorizontalAlignment="Left" VerticalAlignment="Top"
+               Margin="-150,-190,0,0" Fill="{DynamicResource AmbientGlowPrimary}"/>
+      <Ellipse Width="520" Height="380" HorizontalAlignment="Right" VerticalAlignment="Bottom"
+               Margin="0,0,-140,-170" Fill="{DynamicResource AmbientGlowSecondary}"/>
+      <Ellipse Width="460" Height="340" HorizontalAlignment="Left" VerticalAlignment="Bottom"
+               Margin="-120,0,0,-160" Fill="{DynamicResource AmbientGlowTertiary}"/>
+    </Grid>
+    <DockPanel>
+      <Border DockPanel.Dock="Top" Padding="22,14" Background="{DynamicResource GlassDockBrush}"
+              BorderBrush="{DynamicResource GlassBorderBrush}" BorderThickness="0,0,0,1">
+        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+          <Border Width="34" Height="34" CornerRadius="10" Background="{DynamicResource AccentSubtleBrush}"
+                  VerticalAlignment="Center" Margin="0,0,12,0">
+            <Viewbox Width="16" Height="16">
+              <Canvas Width="16" Height="16">
+                <Path Data="M 4.2,7 V 5.2 A 3.8,3.8 0 0 1 11.8,5.2 V 7 M 3.2,7 H 12.8 V 13.8 H 3.2 Z"
+                      Stroke="{DynamicResource AccentBrush}" StrokeThickness="1.5" StrokeLineJoin="Round"/>
+              </Canvas>
+            </Viewbox>
+          </Border>
+          <StackPanel VerticalAlignment="Center">
+            <TextBlock x:Name="SiteTitle" Text="安全网页登录" FontSize="16" FontWeight="Bold"/>
+            <TextBlock x:Name="SiteHint" Text="仅获取本站登录会话，账号密码由网站自行处理"
+                       Style="{StaticResource Muted}" FontSize="11.5" Margin="0,3,0,0"/>
+          </StackPanel>
+        </StackPanel>
+      </Border>
+
+      <Border DockPanel.Dock="Bottom" Padding="22,12" Background="{DynamicResource GlassDockBrush}"
+              BorderBrush="{DynamicResource GlassBorderBrush}" BorderThickness="0,1,0,0">
+        <Grid>
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition/>
+            <ColumnDefinition Width="Auto"/>
+          </Grid.ColumnDefinitions>
+          <TextBlock x:Name="LoginStatus" Text="正在打开登录页面…" VerticalAlignment="Center"
+                     Foreground="{DynamicResource SecondaryTextBrush}" FontSize="12" TextWrapping="Wrap"/>
+          <Button Grid.Column="1" Content="完成登录并连接" Click="Connect_Click"
+                  Style="{StaticResource PrimaryButton}" Margin="16,0,0,0"/>
+        </Grid>
+      </Border>
+
+      <wv:WebView2 x:Name="Browser"/>
+    </DockPanel>
+  </Grid>
+</Window>

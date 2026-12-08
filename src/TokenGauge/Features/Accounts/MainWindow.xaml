@@ -1,0 +1,855 @@
+<Window x:Class="TokenGauge.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
+        xmlns:local="clr-namespace:TokenGauge"
+        Style="{StaticResource {x:Type Window}}"
+        Title="TokenGauge" Width="1180" Height="780" MinWidth="1040" MinHeight="660"
+        WindowStyle="None" ResizeMode="CanResize" Background="Transparent"
+        WindowStartupLocation="CenterScreen" Icon="/Assets/TokenGauge.ico">
+  <shell:WindowChrome.WindowChrome>
+    <shell:WindowChrome CaptionHeight="38" ResizeBorderThickness="6" CornerRadius="0"
+                        GlassFrameThickness="-1" UseAeroCaptionButtons="False"/>
+  </shell:WindowChrome.WindowChrome>
+
+  <Window.Resources>
+    <BooleanToVisibilityConverter x:Key="BoolToVisibility"/>
+    <Style x:Key="FieldLabel" TargetType="TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+      <Setter Property="FontSize" Value="12"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Margin" Value="0,0,0,3"/>
+    </Style>
+    <Style x:Key="FieldHint" TargetType="TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource MutedBrush}"/>
+      <Setter Property="FontSize" Value="10.5"/>
+      <Setter Property="Margin" Value="0,0,0,6"/>
+    </Style>
+    <Style x:Key="MetricTile" TargetType="Border">
+      <Setter Property="Background" Value="{DynamicResource SurfaceBrush}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource GlassBorderBrush}"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="CornerRadius" Value="14"/>
+      <Setter Property="Padding" Value="16,13"/>
+      <Setter Property="local:MotionEffects.Spotlight" Value="True"/>
+      <Setter Property="local:MotionEffects.HoverLift" Value="True"/>
+    </Style>
+    <Style x:Key="Keycap" TargetType="Border">
+      <Setter Property="Background" Value="{DynamicResource SurfaceBrush}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="CornerRadius" Value="5"/>
+      <Setter Property="Padding" Value="5,1"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+
+    <!-- 左侧悬浮玻璃岛动态导航按钮（保留 DESIGN.md 镜面折光与激活胶囊规范） -->
+    <Style x:Key="SidebarNavButton" TargetType="Button">
+      <Setter Property="Padding" Value="10,8.5"/>
+      <Setter Property="Margin" Value="0,0,0,2"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="BorderBrush" Value="Transparent"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+      <Setter Property="shell:WindowChrome.IsHitTestVisibleInChrome" Value="True"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="Shell" Background="{TemplateBinding Background}"
+                    BorderBrush="{TemplateBinding BorderBrush}"
+                    BorderThickness="{TemplateBinding BorderThickness}"
+                    CornerRadius="11" Padding="{TemplateBinding Padding}">
+              <ContentPresenter HorizontalAlignment="Stretch" VerticalAlignment="Center"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="Shell" Property="Background" Value="{DynamicResource RailHoverBrush}"/>
+              </Trigger>
+              <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                <Setter TargetName="Shell" Property="Background" Value="{DynamicResource GlassPillActiveBrush}"/>
+                <Setter TargetName="Shell" Property="BorderBrush" Value="{DynamicResource GlassBorderBrush}"/>
+                <Setter TargetName="Shell" Property="Effect" Value="{DynamicResource NavItemShadowEffect}"/>
+              </DataTrigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
+    <Style x:Key="AddMonitorRailButton" TargetType="Button">
+      <Setter Property="Padding" Value="10,8"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+      <Setter Property="Background" Value="{DynamicResource AccentSubtleBrush}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource GlassBorderBrush}"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="HorizontalContentAlignment" Value="Center"/>
+      <Setter Property="shell:WindowChrome.IsHitTestVisibleInChrome" Value="True"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="Shell" Background="{TemplateBinding Background}"
+                    BorderBrush="{TemplateBinding BorderBrush}"
+                    BorderThickness="{TemplateBinding BorderThickness}"
+                    CornerRadius="11" Padding="{TemplateBinding Padding}">
+              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="Shell" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+              </Trigger>
+              <Trigger Property="IsPressed" Value="True">
+                <Setter TargetName="Shell" Property="Opacity" Value="0.86"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+  </Window.Resources>
+
+  <!-- 根容器：四重极光流体背景 + 空间玻璃壳层 -->
+  <Grid x:Name="RootChromeHost">
+    <Grid IsHitTestVisible="False" ClipToBounds="True">
+      <Rectangle Fill="{DynamicResource WindowBackdropTintBrush}"/>
+      <Ellipse x:Name="AuroraOrb1" Width="860" Height="640" HorizontalAlignment="Left" VerticalAlignment="Top"
+               Margin="-200,-240,0,0" Fill="{DynamicResource AmbientGlowPrimary}"/>
+      <Ellipse x:Name="AuroraOrb2" Width="780" Height="600" HorizontalAlignment="Right" VerticalAlignment="Top"
+               Margin="0,-190,-190,0" Fill="{DynamicResource AmbientGlowSecondary}"/>
+      <Ellipse x:Name="AuroraOrb3" Width="760" Height="580" HorizontalAlignment="Left" VerticalAlignment="Bottom"
+               Margin="-140,0,0,-230" Fill="{DynamicResource AmbientGlowTertiary}"/>
+      <Ellipse x:Name="AuroraOrb4" Width="720" Height="540" HorizontalAlignment="Right" VerticalAlignment="Bottom"
+               Margin="0,0,-160,-210" Fill="{DynamicResource AmbientGlowQuaternary}"/>
+    </Grid>
+
+    <!-- 主框架：三段式左侧悬浮玻璃岛 + 右侧主工作区 + 底部状态条 -->
+    <Grid>
+      <Grid.RowDefinitions>
+        <RowDefinition Height="*"/>
+        <RowDefinition Height="30"/>
+      </Grid.RowDefinitions>
+
+      <Grid Grid.Row="0">
+        <DockPanel>
+          <!-- 左侧全高「悬浮磨砂玻璃晶岛」 -->
+          <Border DockPanel.Dock="Left" Width="204" Margin="14,12,0,12"
+                  Background="{DynamicResource GlassDockBrush}"
+                  BorderBrush="{DynamicResource GlassBorderBrush}"
+                  BorderThickness="1" CornerRadius="18"
+                  Effect="{DynamicResource CardShadowEffect}">
+            <Grid>
+              <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="Auto"/>
+              </Grid.RowDefinitions>
+
+              <!-- 区域一（顶部固定）：品牌 + 总览 / 仪表盘 -->
+              <StackPanel Grid.Row="0">
+                <StackPanel Orientation="Horizontal" Margin="16,18,14,10" VerticalAlignment="Center">
+                  <Border Width="32" Height="32" CornerRadius="9" BorderThickness="1"
+                          Effect="{DynamicResource NavItemShadowEffect}" VerticalAlignment="Center">
+                    <Border.Background>
+                      <LinearGradientBrush StartPoint="0.06,0.04" EndPoint="0.94,0.96">
+                        <GradientStop Color="#060D1F" Offset="0"/>
+                        <GradientStop Color="#0C1B38" Offset="0.5"/>
+                        <GradientStop Color="#072338" Offset="1"/>
+                      </LinearGradientBrush>
+                    </Border.Background>
+                    <Border.BorderBrush>
+                      <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                        <GradientStop Color="#66FFFFFF" Offset="0"/>
+                        <GradientStop Color="#2E7DD3FC" Offset="0.48"/>
+                        <GradientStop Color="#4734D399" Offset="1"/>
+                      </LinearGradientBrush>
+                    </Border.BorderBrush>
+                    <Viewbox Width="30" Height="30" HorizontalAlignment="Center" VerticalAlignment="Center">
+                      <Canvas Width="32" Height="32">
+                        <!-- 外环轨道与极光进度弧 -->
+                        <Path Data="M 9.31,22.93 A 10,10 0 1 1 22.69,22.93"
+                              Stroke="#3094A3B8" StrokeThickness="2.1"
+                              StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                        <Path Data="M 9.31,22.93 A 10,10 0 1 1 25.98,14.80"
+                              StrokeThickness="2.1" StrokeStartLineCap="Round" StrokeEndLineCap="Round">
+                          <Path.Stroke>
+                            <LinearGradientBrush StartPoint="0.06,0.82" EndPoint="0.94,0.22">
+                              <GradientStop Color="#0284C7" Offset="0"/>
+                              <GradientStop Color="#38BDF8" Offset="0.38"/>
+                              <GradientStop Color="#22D3EE" Offset="0.72"/>
+                              <GradientStop Color="#34D399" Offset="1"/>
+                            </LinearGradientBrush>
+                          </Path.Stroke>
+                        </Path>
+                        <Ellipse Canvas.Left="25.08" Canvas.Top="13.90" Width="1.8" Height="1.8" Fill="#FFFFFF"/>
+                        <!-- 内环轨道与天蓝进度弧 -->
+                        <Path Data="M 10.95,20.05 A 6.8,6.8 0 1 1 21.05,20.05"
+                              Stroke="#2494A3B8" StrokeThickness="1.55"
+                              StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                        <Path Data="M 10.95,20.05 A 6.8,6.8 0 0 1 20.00,10.00"
+                              StrokeThickness="1.55" StrokeStartLineCap="Round" StrokeEndLineCap="Round">
+                          <Path.Stroke>
+                            <LinearGradientBrush StartPoint="0.1,0.88" EndPoint="0.88,0.12">
+                              <GradientStop Color="#2563EB" Offset="0"/>
+                              <GradientStop Color="#38BDF8" Offset="0.55"/>
+                              <GradientStop Color="#67E8F9" Offset="1"/>
+                            </LinearGradientBrush>
+                          </Path.Stroke>
+                        </Path>
+                        <Ellipse Canvas.Left="19.35" Canvas.Top="9.35" Width="1.3" Height="1.3" Fill="#E0F2FE"/>
+                        <!-- 棱面 Token 晶体核心 -->
+                        <Polygon Points="16,11.0 12.4,15.5 16,15.25" Fill="#FFFFFF"/>
+                        <Polygon Points="16,11.0 19.6,15.5 16,15.25" Fill="#BAE6FD"/>
+                        <Polygon Points="12.4,15.5 16,20.0 16,15.25" Fill="#7DD3FC"/>
+                        <Polygon Points="19.6,15.5 16,20.0 16,15.25" Fill="#2DD4BF"/>
+                        <!-- 底部任务栏微胶囊点缀 -->
+                        <Rectangle Canvas.Left="13.4" Canvas.Top="24.9" Width="5.2" Height="1.2" RadiusX="0.6" RadiusY="0.6" Fill="#3894A3B8"/>
+                        <Rectangle Canvas.Left="13.4" Canvas.Top="24.9" Width="3.5" Height="1.2" RadiusX="0.6" RadiusY="0.6">
+                          <Rectangle.Fill>
+                            <LinearGradientBrush StartPoint="0,0.5" EndPoint="1,0.5">
+                              <GradientStop Color="#38BDF8" Offset="0"/>
+                              <GradientStop Color="#34D399" Offset="1"/>
+                            </LinearGradientBrush>
+                          </Rectangle.Fill>
+                        </Rectangle>
+                      </Canvas>
+                    </Viewbox>
+                  </Border>
+                  <StackPanel Margin="10,0,0,0" VerticalAlignment="Center">
+                    <TextBlock Text="TokenGauge" FontWeight="Bold" FontSize="15"
+                               Foreground="{DynamicResource RailTextBrush}"/>
+                    <TextBlock Text="空间额度仪表台" FontSize="10.5"
+                               Foreground="{DynamicResource RailMutedBrush}" Margin="0,1.5,0,0"/>
+                  </StackPanel>
+                </StackPanel>
+
+                <StackPanel Margin="10,0,10,0">
+                  <TextBlock Text="总览" FontSize="10" FontWeight="SemiBold"
+                             Foreground="{DynamicResource RailMutedBrush}" Opacity="0.82"
+                             Margin="10,6,0,4"/>
+                  <Button x:Name="DashboardNavButton" Style="{StaticResource SidebarNavButton}"
+                          Click="NavItem_Click" AutomationProperties.Name="仪表盘">
+                    <Grid>
+                      <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                      </Grid.ColumnDefinitions>
+                      <Border Width="3" Height="14" CornerRadius="1.5" VerticalAlignment="Center" Margin="-4,0,7,0">
+                        <Border.Style>
+                          <Style TargetType="Border">
+                            <Setter Property="Background" Value="Transparent"/>
+                            <Style.Triggers>
+                              <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                <Setter Property="Background" Value="{DynamicResource AccentBrush}"/>
+                              </DataTrigger>
+                            </Style.Triggers>
+                          </Style>
+                        </Border.Style>
+                      </Border>
+                      <Viewbox Grid.Column="1" Width="14.5" Height="14.5" VerticalAlignment="Center" Margin="0,0,9,0">
+                        <Canvas Width="16" Height="16">
+                          <Path Data="{Binding IconData}" StrokeThickness="1.55"
+                                StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round">
+                            <Path.Style>
+                              <Style TargetType="Path">
+                                <Setter Property="Stroke" Value="{DynamicResource RailMutedBrush}"/>
+                                <Style.Triggers>
+                                  <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                    <Setter Property="Stroke" Value="{DynamicResource AccentBrush}"/>
+                                  </DataTrigger>
+                                </Style.Triggers>
+                              </Style>
+                            </Path.Style>
+                          </Path>
+                        </Canvas>
+                      </Viewbox>
+                      <TextBlock Grid.Column="2" Text="{Binding Title}" FontSize="13" VerticalAlignment="Center">
+                        <TextBlock.Style>
+                          <Style TargetType="TextBlock">
+                            <Setter Property="Foreground" Value="{DynamicResource RailMutedBrush}"/>
+                            <Setter Property="FontWeight" Value="Medium"/>
+                            <Style.Triggers>
+                              <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                <Setter Property="Foreground" Value="{DynamicResource RailTextBrush}"/>
+                                <Setter Property="FontWeight" Value="SemiBold"/>
+                              </DataTrigger>
+                            </Style.Triggers>
+                          </Style>
+                        </TextBlock.Style>
+                      </TextBlock>
+                    </Grid>
+                  </Button>
+                </StackPanel>
+              </StackPanel>
+
+              <!-- 区域二（中部可滚动）：用户已添加的动态监控列表 -->
+              <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <StackPanel Margin="10,4,10,8">
+                  <TextBlock x:Name="MonitorsSectionHeader" Text="监控列表" FontSize="10" FontWeight="SemiBold"
+                             Foreground="{DynamicResource RailMutedBrush}" Opacity="0.82"
+                             Margin="10,6,0,4"/>
+                  <ItemsControl x:Name="DynamicNavList">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate>
+                        <Button Style="{StaticResource SidebarNavButton}" Click="NavItem_Click"
+                                Tag="{Binding PageKey}" ToolTip="{Binding TooltipText}"
+                                AutomationProperties.Name="{Binding Title}">
+                          <Button.ContextMenu>
+                            <ContextMenu>
+                              <MenuItem Header="移出监控列表" Click="RemoveNavMonitor_Click" Tag="{Binding}"/>
+                            </ContextMenu>
+                          </Button.ContextMenu>
+                          <Grid>
+                            <Grid.ColumnDefinitions>
+                              <ColumnDefinition Width="Auto"/>
+                              <ColumnDefinition Width="Auto"/>
+                              <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Border Width="3" Height="14" CornerRadius="1.5" VerticalAlignment="Center" Margin="-4,0,7,0">
+                              <Border.Style>
+                                <Style TargetType="Border">
+                                  <Setter Property="Background" Value="Transparent"/>
+                                  <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                      <Setter Property="Background" Value="{DynamicResource AccentBrush}"/>
+                                    </DataTrigger>
+                                  </Style.Triggers>
+                                </Style>
+                              </Border.Style>
+                            </Border>
+                            <Viewbox Grid.Column="1" Width="14.5" Height="14.5" VerticalAlignment="Center" Margin="0,0,9,0">
+                              <Canvas Width="16" Height="16">
+                                <Path Data="{Binding IconData}" StrokeThickness="1.55"
+                                      StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round">
+                                  <Path.Style>
+                                    <Style TargetType="Path">
+                                      <Setter Property="Stroke" Value="{DynamicResource RailMutedBrush}"/>
+                                      <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                          <Setter Property="Stroke" Value="{DynamicResource AccentBrush}"/>
+                                        </DataTrigger>
+                                      </Style.Triggers>
+                                    </Style>
+                                  </Path.Style>
+                                </Path>
+                              </Canvas>
+                            </Viewbox>
+                            <TextBlock Grid.Column="2" Text="{Binding Title}" FontSize="13"
+                                       TextTrimming="CharacterEllipsis" VerticalAlignment="Center">
+                              <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                  <Setter Property="Foreground" Value="{DynamicResource RailMutedBrush}"/>
+                                  <Setter Property="FontWeight" Value="Medium"/>
+                                  <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                      <Setter Property="Foreground" Value="{DynamicResource RailTextBrush}"/>
+                                      <Setter Property="FontWeight" Value="SemiBold"/>
+                                    </DataTrigger>
+                                  </Style.Triggers>
+                                </Style>
+                              </TextBlock.Style>
+                            </TextBlock>
+                          </Grid>
+                        </Button>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+
+                  <TextBlock x:Name="EmptyNavHint" Text="点击下方添加监控" FontSize="11.5"
+                             Foreground="{DynamicResource RailMutedBrush}" Opacity="0.72"
+                             Margin="10,6,8,6" Visibility="Collapsed"/>
+                </StackPanel>
+              </ScrollViewer>
+
+              <!-- 区域三（底部固定）：添加监控按钮（位于“偏好”正上方）+ 偏好 / 显示设置 -->
+              <StackPanel Grid.Row="2" Margin="10,4,10,12">
+                <Border Height="1" Background="{DynamicResource DividerBrush}" Margin="6,0,6,10"/>
+
+                <Button x:Name="AddMonitorButton" Style="{StaticResource AddMonitorRailButton}"
+                        Click="AddMonitor_Click" Margin="0,0,0,6" AutomationProperties.Name="添加监控">
+                  <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Text="+" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource AccentBrush}"
+                               Margin="0,-1,6,0" VerticalAlignment="Center"/>
+                    <TextBlock Text="添加监控" FontSize="12.5" FontWeight="SemiBold"
+                               Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center"/>
+                  </StackPanel>
+                </Button>
+
+                <TextBlock Text="偏好" FontSize="10" FontWeight="SemiBold"
+                           Foreground="{DynamicResource RailMutedBrush}" Opacity="0.82"
+                           Margin="10,6,0,4"/>
+                <Button x:Name="SettingsNavButton" Style="{StaticResource SidebarNavButton}"
+                        Click="NavItem_Click" AutomationProperties.Name="显示设置">
+                  <Grid>
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="Auto"/>
+                      <ColumnDefinition Width="Auto"/>
+                      <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <Border Width="3" Height="14" CornerRadius="1.5" VerticalAlignment="Center" Margin="-4,0,7,0">
+                      <Border.Style>
+                        <Style TargetType="Border">
+                          <Setter Property="Background" Value="Transparent"/>
+                          <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                              <Setter Property="Background" Value="{DynamicResource AccentBrush}"/>
+                            </DataTrigger>
+                          </Style.Triggers>
+                        </Style>
+                      </Border.Style>
+                    </Border>
+                    <Viewbox Grid.Column="1" Width="14.5" Height="14.5" VerticalAlignment="Center" Margin="0,0,9,0">
+                      <Canvas Width="16" Height="16">
+                        <Path Data="{Binding IconData}" StrokeThickness="1.55"
+                              StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round">
+                          <Path.Style>
+                            <Style TargetType="Path">
+                              <Setter Property="Stroke" Value="{DynamicResource RailMutedBrush}"/>
+                              <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                  <Setter Property="Stroke" Value="{DynamicResource AccentBrush}"/>
+                                </DataTrigger>
+                              </Style.Triggers>
+                            </Style>
+                          </Path.Style>
+                        </Path>
+                      </Canvas>
+                    </Viewbox>
+                    <TextBlock Grid.Column="2" Text="{Binding Title}" FontSize="13" VerticalAlignment="Center">
+                      <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                          <Setter Property="Foreground" Value="{DynamicResource RailMutedBrush}"/>
+                          <Setter Property="FontWeight" Value="Medium"/>
+                          <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                              <Setter Property="Foreground" Value="{DynamicResource RailTextBrush}"/>
+                              <Setter Property="FontWeight" Value="SemiBold"/>
+                            </DataTrigger>
+                          </Style.Triggers>
+                        </Style>
+                      </TextBlock.Style>
+                    </TextBlock>
+                  </Grid>
+                </Button>
+              </StackPanel>
+            </Grid>
+          </Border>
+
+          <!-- 右侧主工作区 -->
+          <DockPanel Margin="16,38,18,0">
+            <!-- 示例模式提醒胶囊带 -->
+            <Border DockPanel.Dock="Top" Margin="0,0,0,10" Padding="14,6" CornerRadius="10"
+                    Background="{DynamicResource WarningBadgeBackground}"
+                    BorderBrush="{DynamicResource DividerBrush}" BorderThickness="1">
+              <Border.Style>
+                <Style TargetType="Border">
+                  <Setter Property="Visibility" Value="Collapsed"/>
+                  <Style.Triggers>
+                    <DataTrigger Binding="{Binding IsDemo}" Value="True">
+                      <Setter Property="Visibility" Value="Visible"/>
+                    </DataTrigger>
+                  </Style.Triggers>
+                </Style>
+              </Border.Style>
+              <StackPanel Orientation="Horizontal">
+                <Ellipse Width="6" Height="6" Fill="{DynamicResource WarningBrush}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                <TextBlock Text="示例数据模式 · 不连接真实站点，所有账号、余额与积分均为虚构"
+                           FontSize="11.5" FontWeight="Medium" Foreground="{DynamicResource WarningBadgeForeground}"/>
+              </StackPanel>
+            </Border>
+
+            <!-- 动态页面容器（仪表盘、站点监控、积分监控与显示设置） -->
+            <Grid x:Name="WorkspaceHost">
+              <ContentControl x:Name="DynamicPageHost" KeyboardNavigation.TabNavigation="Local"/>
+
+              <!-- 显示设置页面（动态任务栏显示内容矩阵 + 软件更新） -->
+              <Grid x:Name="SettingsPanel" Visibility="Collapsed" Margin="0,4,0,0">
+                <Grid.RowDefinitions>
+                  <RowDefinition Height="*"/>
+                  <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+
+                <ScrollViewer x:Name="SettingsScroll" local:SmoothWheelScroll.Enabled="True"
+                              Grid.Row="0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,0,6,8">
+                  <StackPanel>
+                    <Grid VerticalAlignment="Top">
+                      <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="0.96*"/>
+                        <ColumnDefinition Width="16"/>
+                        <ColumnDefinition Width="1.04*"/>
+                      </Grid.ColumnDefinitions>
+
+                      <!-- 左翼：外观几何 + 刷新节奏 -->
+                      <StackPanel Grid.Column="0">
+                        <Border Style="{StaticResource SurfaceCard}" Padding="20,17" Margin="0,0,0,14">
+                          <StackPanel>
+                            <TextBlock Text="外观与任务栏" Style="{StaticResource CardSectionTitle}" Margin="0,0,0,13"/>
+                            <UniformGrid Columns="2" Margin="0,0,-14,0">
+                              <StackPanel Margin="0,0,14,12">
+                                <TextBlock Text="主窗口主题" Style="{StaticResource FieldLabel}"/>
+                                <TextBlock Text="跟随系统或固定" Style="{StaticResource FieldHint}"/>
+                                <ComboBox x:Name="ThemeChoice" SelectedValuePath="Tag" AutomationProperties.Name="主窗口主题">
+                                  <ComboBoxItem Content="跟随系统" Tag="System"/>
+                                  <ComboBoxItem Content="浅色" Tag="Light"/>
+                                  <ComboBoxItem Content="深色" Tag="Dark"/>
+                                </ComboBox>
+                              </StackPanel>
+                              <StackPanel Margin="0,0,14,12">
+                                <TextBlock Text="任务栏主题" Style="{StaticResource FieldLabel}"/>
+                                <TextBlock Text="独立浅深适配" Style="{StaticResource FieldHint}"/>
+                                <ComboBox x:Name="WidgetThemeChoice" SelectedValuePath="Tag" AutomationProperties.Name="任务栏主题">
+                                  <ComboBoxItem Content="跟随系统" Tag="System"/>
+                                  <ComboBoxItem Content="浅色" Tag="Light"/>
+                                  <ComboBoxItem Content="深色" Tag="Dark"/>
+                                </ComboBox>
+                              </StackPanel>
+                              <StackPanel Margin="0,0,14,10">
+                                <TextBlock Text="监控条宽度（DIP）" Style="{StaticResource FieldLabel}"/>
+                                <TextBlock Text="280–600" Style="{StaticResource FieldHint}"/>
+                                <TextBox x:Name="BarWidth" AutomationProperties.Name="监控条宽度"/>
+                              </StackPanel>
+                              <StackPanel Margin="0,0,14,10">
+                                <TextBlock Text="距托盘留白（DIP）" Style="{StaticResource FieldLabel}"/>
+                                <TextBlock Text="4–100 自动避让" Style="{StaticResource FieldHint}"/>
+                                <TextBox x:Name="Offset" AutomationProperties.Name="距托盘留白"/>
+                              </StackPanel>
+                            </UniformGrid>
+
+                            <Border BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,1,0,0" Padding="0,12,0,0" Margin="0,4,0,0">
+                              <Grid>
+                                <Grid.ColumnDefinitions>
+                                  <ColumnDefinition/>
+                                  <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Margin="0,0,10,0">
+                                  <TextBlock Text="显示任务栏监控条" FontSize="13" FontWeight="SemiBold"/>
+                                  <TextBlock Text="关闭后仍可从系统托盘打开主界面" Style="{StaticResource Muted}" FontSize="11" Margin="0,2,0,0"/>
+                                </StackPanel>
+                                <CheckBox Grid.Column="1" x:Name="ShowWidget" Style="{StaticResource ToggleSwitch}"
+                                          VerticalAlignment="Center" AutomationProperties.Name="显示任务栏监控条"/>
+                              </Grid>
+                            </Border>
+                          </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource SurfaceCard}" Padding="20,17">
+                          <StackPanel>
+                            <TextBlock Text="刷新与轮播节奏" Style="{StaticResource CardSectionTitle}" Margin="0,0,0,13"/>
+                            <UniformGrid Columns="2" Margin="0,0,-14,0">
+                              <StackPanel Margin="0,0,14,10">
+                                <TextBlock Text="容量刷新（秒）" Style="{StaticResource FieldLabel}"/>
+                                <TextBlock Text="5–300，检查并发" Style="{StaticResource FieldHint}"/>
+                                <TextBox x:Name="CapacityInterval" AutomationProperties.Name="容量刷新间隔（秒）"/>
+                              </StackPanel>
+                              <StackPanel Margin="0,0,14,10">
+                                <TextBlock Text="额度刷新（秒）" Style="{StaticResource FieldLabel}"/>
+                                <TextBlock Text="30–3600，用量与余额" Style="{StaticResource FieldHint}"/>
+                                <TextBox x:Name="UsageInterval" AutomationProperties.Name="额度刷新间隔（秒）"/>
+                              </StackPanel>
+                            </UniformGrid>
+                            <TextBlock Text="任务栏固定每 5 秒轮换一个已启用项，鼠标悬停即暂停；倒计时在本机推算，不产生额外站点请求。"
+                                       Style="{StaticResource Muted}" FontSize="11" LineHeight="17" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                          </StackPanel>
+                        </Border>
+                      </StackPanel>
+
+                      <!-- 右翼：动态任务栏显示内容矩阵（仅显示用户已添加的监控） -->
+                      <Border Grid.Column="2" Style="{StaticResource SurfaceCard}" Padding="20,17" VerticalAlignment="Top">
+                        <StackPanel>
+                          <TextBlock Text="任务栏显示内容矩阵" Style="{StaticResource CardSectionTitle}"/>
+                          <TextBlock Text="按已添加的监控源分别控制 5 秒轮播与悬停浮层；未添加的监控项不会显示。"
+                                     Style="{StaticResource Muted}" FontSize="11.5" TextWrapping="Wrap" Margin="0,4,0,14"/>
+
+                          <Border Background="{DynamicResource SubtleBrush}" CornerRadius="9" Padding="14,7" Margin="0,0,0,8">
+                            <Grid>
+                              <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="78"/>
+                                <ColumnDefinition Width="96"/>
+                              </Grid.ColumnDefinitions>
+                              <TextBlock Text="监控源" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource MutedBrush}"/>
+                              <TextBlock Grid.Column="1" Text="5 秒轮播" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource MutedBrush}"/>
+                              <TextBlock Grid.Column="2" Text="悬停浮层" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource MutedBrush}"/>
+                            </Grid>
+                          </Border>
+
+                          <ItemsControl x:Name="DisplayMatrixList">
+                            <ItemsControl.ItemTemplate>
+                              <DataTemplate>
+                                <Border Background="{DynamicResource SubtleBrush}" CornerRadius="11" Padding="14,10" Margin="0,0,0,8">
+                                  <Grid>
+                                    <Grid.ColumnDefinitions>
+                                      <ColumnDefinition Width="*"/>
+                                      <ColumnDefinition Width="78"/>
+                                      <ColumnDefinition Width="96"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,8,0">
+                                      <Ellipse Width="8" Height="8" Fill="{Binding StatusDotBrush}" Margin="0,0,9,0" VerticalAlignment="Center"/>
+                                      <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding Title}" FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                                        <TextBlock Text="{Binding Subtitle}" FontSize="10" Foreground="{DynamicResource MutedBrush}" TextTrimming="CharacterEllipsis"/>
+                                      </StackPanel>
+                                    </StackPanel>
+                                    <CheckBox Grid.Column="1" IsChecked="{Binding InTaskbar, Mode=TwoWay}"
+                                              Style="{StaticResource CompactToggle}" Content="轮播"
+                                              AutomationProperties.Name="{Binding TaskbarAutomationName}"/>
+                                    <CheckBox Grid.Column="2" IsChecked="{Binding OnHover, Mode=TwoWay}"
+                                              Style="{StaticResource CompactToggle}" Content="悬停弹窗"
+                                              AutomationProperties.Name="{Binding HoverAutomationName}"/>
+                                  </Grid>
+                                </Border>
+                              </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                          </ItemsControl>
+
+                          <TextBlock x:Name="EmptyDisplayMatrixHint"
+                                     Text="尚未添加任何监控项；点击左侧「添加监控」后即可在此配置轮播与悬停。"
+                                     Style="{StaticResource Muted}" FontSize="12" TextWrapping="Wrap" Margin="4,8,4,4"
+                                     Visibility="Collapsed"/>
+                        </StackPanel>
+                      </Border>
+                    </Grid>
+
+                    <!-- 全宽双列软件更新卡片 -->
+                    <Border x:Name="UpdateCard" Style="{StaticResource SurfaceCard}" Padding="20,17" Margin="0,14,0,0">
+                      <StackPanel>
+                        <Grid>
+                          <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                          </Grid.ColumnDefinitions>
+                          <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock Text="软件更新" Style="{StaticResource CardSectionTitle}" VerticalAlignment="Center"/>
+                            <Border Style="{StaticResource Chip}" Margin="9,0,0,0">
+                              <TextBlock Text="{Binding CurrentVersionText}" Style="{StaticResource ChipText}" Typography.NumeralAlignment="Tabular"/>
+                            </Border>
+                          </StackPanel>
+                          <Border Grid.Column="1" VerticalAlignment="Center">
+                            <Border.Style>
+                              <Style TargetType="Border" BasedOn="{StaticResource Badge}">
+                                <Style.Triggers>
+                                  <DataTrigger Binding="{Binding BadgeStateKey}" Value="ready">
+                                    <Setter Property="Background" Value="{DynamicResource GreenBadgeBackground}"/>
+                                  </DataTrigger>
+                                  <DataTrigger Binding="{Binding BadgeStateKey}" Value="available">
+                                    <Setter Property="Background" Value="{DynamicResource AccentSubtleBrush}"/>
+                                  </DataTrigger>
+                                  <DataTrigger Binding="{Binding BadgeStateKey}" Value="issue">
+                                    <Setter Property="Background" Value="{DynamicResource DangerBadgeBackground}"/>
+                                  </DataTrigger>
+                                </Style.Triggers>
+                              </Style>
+                            </Border.Style>
+                            <TextBlock Text="{Binding BadgeText}">
+                              <TextBlock.Style>
+                                <Style TargetType="TextBlock" BasedOn="{StaticResource BadgeText}">
+                                  <Style.Triggers>
+                                    <DataTrigger Binding="{Binding BadgeStateKey}" Value="ready">
+                                      <Setter Property="Foreground" Value="{DynamicResource GreenBadgeForeground}"/>
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding BadgeStateKey}" Value="available">
+                                      <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding BadgeStateKey}" Value="issue">
+                                      <Setter Property="Foreground" Value="{DynamicResource DangerBadgeForeground}"/>
+                                    </DataTrigger>
+                                  </Style.Triggers>
+                                </Style>
+                              </TextBlock.Style>
+                            </TextBlock>
+                          </Border>
+                        </Grid>
+
+                        <Grid Margin="0,12,0,0">
+                          <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="1.05*"/>
+                            <ColumnDefinition Width="16"/>
+                            <ColumnDefinition Width="0.95*"/>
+                          </Grid.ColumnDefinitions>
+
+                          <StackPanel Grid.Column="0">
+                            <Border Background="{DynamicResource SubtleBrush}" CornerRadius="11" Padding="13,11">
+                              <StackPanel>
+                                <TextBlock Text="{Binding StatusText}" FontSize="12.5" FontWeight="SemiBold" TextWrapping="Wrap">
+                                  <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                      <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+                                      <Style.Triggers>
+                                        <DataTrigger Binding="{Binding HasError}" Value="True">
+                                          <Setter Property="Foreground" Value="{DynamicResource DangerBrush}"/>
+                                        </DataTrigger>
+                                      </Style.Triggers>
+                                    </Style>
+                                  </TextBlock.Style>
+                                </TextBlock>
+                                <TextBlock Text="{Binding DetailText}" FontSize="11" Foreground="{DynamicResource MutedBrush}"
+                                           Margin="0,3,0,0" TextWrapping="Wrap"
+                                           Visibility="{Binding HasDetailText, Converter={StaticResource BoolToVisibility}}"/>
+
+                                <StackPanel Margin="0,8,0,0" Visibility="{Binding HasReleaseSummary, Converter={StaticResource BoolToVisibility}}">
+                                  <TextBlock Text="{Binding ReleaseVersionText}" FontSize="11.5" FontWeight="SemiBold"
+                                             Foreground="{DynamicResource AccentBrush}" Typography.NumeralAlignment="Tabular"/>
+                                  <ScrollViewer MaxHeight="96" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                                                Margin="0,4,0,0" Visibility="{Binding HasReleaseNotes, Converter={StaticResource BoolToVisibility}}">
+                                    <TextBlock Text="{Binding ReleaseNotesText}" FontSize="11" LineHeight="17"
+                                               Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap"/>
+                                  </ScrollViewer>
+                                </StackPanel>
+
+                                <StackPanel Margin="0,9,0,0" Visibility="{Binding ShowProgress, Converter={StaticResource BoolToVisibility}}">
+                                  <ProgressBar Minimum="0" Maximum="100" Value="{Binding ProgressPercent, Mode=OneWay}" Height="6" BorderThickness="0">
+                                    <ProgressBar.Template>
+                                      <ControlTemplate TargetType="ProgressBar">
+                                        <Grid x:Name="TemplateRoot">
+                                          <Border x:Name="PART_Track" CornerRadius="3" Background="{DynamicResource RingTrackBrush}"/>
+                                          <Border x:Name="PART_Indicator" HorizontalAlignment="Left" CornerRadius="3" Background="{DynamicResource AccentBrush}"/>
+                                        </Grid>
+                                      </ControlTemplate>
+                                    </ProgressBar.Template>
+                                  </ProgressBar>
+                                  <TextBlock Text="{Binding ProgressText}" FontSize="10.5" Foreground="{DynamicResource MutedBrush}"
+                                             Margin="0,4,0,0" Typography.NumeralAlignment="Tabular"/>
+                                </StackPanel>
+                              </StackPanel>
+                            </Border>
+
+                            <WrapPanel Orientation="Horizontal" Margin="0,10,0,0">
+                              <Button x:Name="CheckUpdateButton" Content="检查更新" Click="CheckUpdate_Click"
+                                      IsEnabled="{Binding CanCheck}" MinHeight="32" Padding="13,5" FontSize="12" Margin="0,0,8,4"/>
+                              <Button x:Name="DownloadUpdateButton" Content="下载更新" Click="DownloadUpdate_Click"
+                                      Style="{StaticResource PrimaryButton}" MinHeight="32" Padding="13,5" FontSize="12" Margin="0,0,8,4"
+                                      Visibility="{Binding CanDownload, Converter={StaticResource BoolToVisibility}}"/>
+                              <Button x:Name="InstallUpdateButton" Content="立即安装更新" Click="InstallUpdate_Click"
+                                      Style="{StaticResource PrimaryButton}" MinHeight="32" Padding="14,5" FontSize="12" Margin="0,0,8,4"
+                                      Visibility="{Binding CanInstall, Converter={StaticResource BoolToVisibility}}"/>
+                              <Button x:Name="CancelUpdateButton" Content="取消" Click="CancelUpdate_Click"
+                                      Style="{StaticResource DangerGhostButton}" MinHeight="32" Padding="10,5" FontSize="12" Margin="0,0,8,4"
+                                      Visibility="{Binding CanCancel, Converter={StaticResource BoolToVisibility}}"/>
+                              <Button x:Name="OpenUpdatesDirButton" Content="打开目录" Click="OpenUpdatesDir_Click"
+                                      Style="{StaticResource GhostButton}" MinHeight="32" Padding="10,5" FontSize="12" Margin="0,0,0,4"
+                                      Visibility="{Binding HasCachedFiles, Converter={StaticResource BoolToVisibility}}"/>
+                            </WrapPanel>
+                          </StackPanel>
+
+                          <StackPanel Grid.Column="2">
+                            <Border Background="{DynamicResource SubtleBrush}" CornerRadius="11" Padding="14,12">
+                              <StackPanel>
+                                <Grid Margin="0,0,0,11">
+                                  <Grid.ColumnDefinitions>
+                                    <ColumnDefinition/>
+                                    <ColumnDefinition Width="Auto"/>
+                                  </Grid.ColumnDefinitions>
+                                  <StackPanel Margin="0,0,10,0">
+                                    <TextBlock Text="启动时后台检查更新" FontSize="12.5" FontWeight="SemiBold"/>
+                                    <TextBlock Text="启动后静默查询，有新版本时在底栏轻量提醒" Style="{StaticResource Muted}" FontSize="10.5" Margin="0,2,0,0"/>
+                                  </StackPanel>
+                                  <CheckBox Grid.Column="1" x:Name="AutoCheckUpdatesToggle" Style="{StaticResource ToggleSwitch}"
+                                            VerticalAlignment="Center" AutomationProperties.Name="启动时后台检查更新"/>
+                                </Grid>
+                                <Border BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,1,0,0" Padding="0,11,0,0">
+                                  <Grid>
+                                    <Grid.ColumnDefinitions>
+                                      <ColumnDefinition/>
+                                      <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Margin="0,0,10,0">
+                                      <TextBlock Text="有新版本时后台自动下载" FontSize="12.5" FontWeight="SemiBold"/>
+                                      <TextBlock Text="下载完成并校验 SHA-256 后待命，点安装直接复用" Style="{StaticResource Muted}" FontSize="10.5" Margin="0,2,0,0"/>
+                                    </StackPanel>
+                                    <CheckBox Grid.Column="1" x:Name="AutoDownloadUpdatesToggle" Style="{StaticResource ToggleSwitch}"
+                                              VerticalAlignment="Center" AutomationProperties.Name="有新版本时后台自动下载"/>
+                                  </Grid>
+                                </Border>
+                              </StackPanel>
+                            </Border>
+                            <TextBlock Text="更新开关在点击「保存并应用」后生效。仅从固定 HTTPS 来源获取更新，安装前校验 SHA-256。覆盖安装保留配置和登录状态。"
+                                       Style="{StaticResource Muted}" FontSize="10.5" LineHeight="16" TextWrapping="Wrap" Margin="2,9,0,0"/>
+                          </StackPanel>
+                        </Grid>
+                      </StackPanel>
+                    </Border>
+                  </StackPanel>
+                </ScrollViewer>
+
+                <Border Grid.Row="1" Background="{DynamicResource GlassDockBrush}"
+                        BorderBrush="{DynamicResource GlassBorderBrush}" BorderThickness="1"
+                        CornerRadius="14" Padding="16,10" Margin="0,8,0,10">
+                  <Grid>
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition/>
+                      <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock x:Name="SettingsFeedback" Grid.Column="0" TextWrapping="Wrap"
+                               Foreground="{DynamicResource WarningBrush}" Margin="0,0,16,0" VerticalAlignment="Center" FontSize="11.5"/>
+                    <Button Grid.Column="1" Content="保存并应用" Style="{StaticResource PrimaryButton}" Click="Apply_Click"/>
+                  </Grid>
+                </Border>
+              </Grid>
+            </Grid>
+          </DockPanel>
+        </DockPanel>
+
+        <!-- 右上角轻量窗口控制三键 -->
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,4,12,0">
+          <Button Style="{StaticResource CaptionButton}" Click="Minimize_Click" ToolTip="最小化" AutomationProperties.Name="最小化">
+            <Path Data="M 0,4.5 H 10" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.3" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+          </Button>
+          <Button x:Name="MaximizeButton" Style="{StaticResource CaptionButton}" Click="Maximize_Click" ToolTip="最大化" AutomationProperties.Name="最大化" Margin="2,0">
+            <Grid Width="11" Height="11" HorizontalAlignment="Center" VerticalAlignment="Center">
+              <Rectangle x:Name="MaximizeIcon" Width="9.5" Height="9.5" RadiusX="1.8" RadiusY="1.8"
+                         Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.25"
+                         HorizontalAlignment="Center" VerticalAlignment="Center"/>
+              <Canvas x:Name="RestoreIcon" Width="11" Height="11" Visibility="Collapsed">
+                <Path Data="M 2.8,2.6 V 1.8 A 1.2,1.2 0 0 1 4.0,0.6 H 9.2 A 1.2,1.2 0 0 1 10.4,1.8 V 7.0 A 1.2,1.2 0 0 1 9.2,8.2 H 8.4"
+                      Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.2"
+                      StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                <Rectangle Canvas.Left="0.6" Canvas.Top="2.6" Width="7.8" Height="7.8" RadiusX="1.4" RadiusY="1.4"
+                           Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.2"/>
+              </Canvas>
+            </Grid>
+          </Button>
+          <Button Style="{StaticResource CloseCaptionButton}" Click="Close_Click" ToolTip="隐藏至托盘" AutomationProperties.Name="关闭主窗口">
+            <Path Data="M 0,0 L 9,9 M 9,0 L 0,9" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.35" StrokeStartLineCap="Round"/>
+          </Button>
+        </StackPanel>
+      </Grid>
+
+      <!-- 底部通透磨砂状态条 -->
+      <Border Grid.Row="1" Background="{DynamicResource RailBrush}"
+              BorderBrush="{DynamicResource RailBorderBrush}" BorderThickness="0,1,0,0" Padding="24,0">
+        <Grid>
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition/>
+            <ColumnDefinition Width="Auto"/>
+            <ColumnDefinition Width="Auto"/>
+          </Grid.ColumnDefinitions>
+          <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+            <Ellipse Width="6" Height="6" Fill="{DynamicResource AccentBrush}" Margin="0,0,8,0" VerticalAlignment="Center"/>
+            <TextBlock Text="{Binding Status}" Foreground="{DynamicResource MutedBrush}" FontSize="11"
+                       VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip="{Binding Status}"/>
+          </StackPanel>
+          <Button x:Name="UpdateBannerButton" Grid.Column="1" Click="OpenUpdateSettings_Click"
+                  Margin="12,0,0,0" VerticalAlignment="Center" MinHeight="22" Padding="9,2"
+                  Background="{DynamicResource AccentSubtleBrush}" BorderThickness="0"
+                  ToolTip="点击查看软件更新详情" AutomationProperties.Name="查看新版本更新"
+                  Visibility="{Binding ShowUpdateBanner, Converter={StaticResource BoolToVisibility}}">
+            <StackPanel Orientation="Horizontal">
+              <Ellipse Width="5.5" Height="5.5" Fill="{DynamicResource AccentBrush}" VerticalAlignment="Center" Margin="0,0,6,0"/>
+              <TextBlock Text="{Binding UpdateBannerText}" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}"/>
+            </StackPanel>
+          </Button>
+          <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="16,0,0,0">
+            <Border Style="{StaticResource Keycap}"><TextBlock Text="Ctrl+R" FontSize="9.5" Foreground="{DynamicResource MutedBrush}"/></Border>
+            <TextBlock Text="刷新" FontSize="10.5" Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Center" Margin="4,0,12,0"/>
+            <Border Style="{StaticResource Keycap}"><TextBlock Text="Ctrl+F" FontSize="9.5" Foreground="{DynamicResource MutedBrush}"/></Border>
+            <TextBlock Text="搜索" FontSize="10.5" Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Center" Margin="4,0,12,0"/>
+            <Border Style="{StaticResource Keycap}"><TextBlock Text="Ctrl+1–9" FontSize="9.5" Foreground="{DynamicResource MutedBrush}"/></Border>
+            <TextBlock Text="切页" FontSize="10.5" Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Center" Margin="4,0,0,0"/>
+          </StackPanel>
+        </Grid>
+      </Border>
+    </Grid>
+  </Grid>
+</Window>

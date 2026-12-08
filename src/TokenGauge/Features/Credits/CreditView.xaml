@@ -1,0 +1,481 @@
+<UserControl x:Class="TokenGauge.CreditView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:TokenGauge"
+             FocusVisualStyle="{x:Null}">
+  <UserControl.Resources>
+    <BooleanToVisibilityConverter x:Key="CreditVisibility"/>
+    <Style x:Key="FieldTitle" TargetType="TextBlock">
+      <Setter Property="FontSize" Value="12"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}"/>
+      <Setter Property="Margin" Value="0,0,0,5"/>
+    </Style>
+  </UserControl.Resources>
+
+  <Grid Margin="0,4,0,0">
+    <Grid.RowDefinitions>
+      <RowDefinition Height="*"/>
+      <RowDefinition Height="Auto"/>
+    </Grid.RowDefinitions>
+
+    <ScrollViewer Grid.Row="0" x:Name="CreditScroll"
+                  VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                  local:SmoothWheelScroll.Enabled="True" Padding="0,0,6,6">
+      <StackPanel>
+        <!-- 1. 三平台专属极光氛围 Hero 横幅卡 -->
+        <Border BorderBrush="{DynamicResource GlassHeroBorderBrush}" BorderThickness="1"
+                CornerRadius="18" Padding="24,20" Margin="0,0,0,14"
+                local:MotionEffects.HeroSheen="True" local:MotionEffects.Spotlight="True"
+                Effect="{DynamicResource CardShadowEffect}">
+          <Border.Style>
+            <Style TargetType="Border">
+              <Setter Property="Background" Value="{DynamicResource TraeHeroBrush}"/>
+              <Style.Triggers>
+                <DataTrigger Binding="{Binding Monitor.ProviderName}" Value="WorkBuddy">
+                  <Setter Property="Background" Value="{DynamicResource WorkBuddyHeroBrush}"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Monitor.ProviderName}" Value="豆包">
+                  <Setter Property="Background" Value="{DynamicResource DoubaoHeroBrush}"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Monitor.ProviderName}" Value="MiniMax">
+                  <Setter Property="Background" Value="{DynamicResource MiniMaxHeroBrush}"/>
+                </DataTrigger>
+              </Style.Triggers>
+            </Style>
+          </Border.Style>
+
+          <Grid>
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*"/>
+              <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+
+            <StackPanel VerticalAlignment="Center" Margin="0,0,18,0">
+              <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <TextBlock Text="{Binding Monitor.Name}" FontSize="19" FontWeight="Bold" VerticalAlignment="Center"/>
+                <Border Style="{StaticResource Badge}" Margin="10,0,0,0">
+                  <TextBlock Text="{Binding Monitor.StatusText}" Style="{StaticResource BadgeText}"/>
+                </Border>
+                <Border Style="{StaticResource PurpleBadge}" Margin="8,0,0,0"
+                        Visibility="{Binding Monitor.HasPlanText, Converter={StaticResource CreditVisibility}}">
+                  <TextBlock Text="{Binding Monitor.PlanText}" FontSize="11" FontWeight="SemiBold"
+                             Foreground="{DynamicResource PurpleBadgeForeground}"/>
+                </Border>
+                <TextBlock Text="{Binding Source}" FontSize="11.5" Foreground="{DynamicResource MutedBrush}"
+                           VerticalAlignment="Center" Margin="10,0,0,0"/>
+              </StackPanel>
+
+              <StackPanel Orientation="Horizontal" Margin="0,10,0,5">
+                <TextBlock local:MotionEffects.AnimatedText="{Binding Monitor.BalanceText}" FontSize="36" FontWeight="Bold"
+                           Typography.NumeralAlignment="Tabular" VerticalAlignment="Bottom"/>
+                <Border Background="{DynamicResource SubtleBrush}" CornerRadius="10" Padding="10,4"
+                        Margin="14,0,0,5" VerticalAlignment="Bottom">
+                  <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="今日：" FontSize="11.5" Foreground="{DynamicResource MutedBrush}"/>
+                    <TextBlock Text="{Binding Monitor.RewardText}" FontSize="12" FontWeight="Bold"/>
+                  </StackPanel>
+                </Border>
+              </StackPanel>
+
+              <StackPanel Orientation="Horizontal">
+                <TextBlock Text="{Binding Monitor.AccountName}" FontWeight="SemiBold" FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}"/>
+                <TextBlock Text="  ·  " FontSize="12" Foreground="{DynamicResource MutedBrush}"/>
+                <TextBlock Text="{Binding Monitor.UpdatedText}" Foreground="{DynamicResource MutedBrush}" FontSize="11.5" TextTrimming="CharacterEllipsis"/>
+              </StackPanel>
+            </StackPanel>
+
+            <StackPanel Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Right">
+              <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button Content="取消" Click="Cancel_Click" IsEnabled="{Binding Monitor.IsBusy}"
+                        Style="{StaticResource GhostButton}" Margin="0,0,6,0"/>
+                <Button Content="刷新积分" Click="Refresh_Click" IsEnabled="{Binding Monitor.CanRefresh}" Margin="0,0,8,0"/>
+                <Button x:Name="ClaimButton" Content="{Binding Monitor.ClaimLabel}"
+                        ToolTip="{Binding Monitor.ClaimToolTip}" ToolTipService.ShowOnDisabled="True"
+                        Click="Claim_Click" IsEnabled="{Binding Monitor.CanClaim}"
+                        Style="{StaticResource PrimaryButton}"/>
+              </StackPanel>
+              <TextBlock Text="{Binding Monitor.RewardHint}" Foreground="{DynamicResource MutedBrush}"
+                         FontSize="11" HorizontalAlignment="Right" TextAlignment="Right"
+                         MaxWidth="260" TextWrapping="Wrap" Margin="0,8,0,0"/>
+              <Button Content="移出监控" Click="Remove_Click" Style="{StaticResource DangerGhostButton}"
+                      HorizontalAlignment="Right" Margin="0,4,0,0" MinHeight="26" Padding="10,3" FontSize="11.5"
+                      ToolTip="从左侧监控列表移出此监控"/>
+            </StackPanel>
+          </Grid>
+        </Border>
+
+        <!-- 2. 下层平衡双翼（58% 资产明细与记录 : 42% 账号连接与计划） -->
+        <Grid>
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="1.32*"/>
+            <ColumnDefinition Width="14"/>
+            <ColumnDefinition Width="0.92*"/>
+          </Grid.ColumnDefinitions>
+
+          <!-- 左翼：明细 + 本机领取记录 -->
+          <StackPanel Grid.Column="0">
+            <Border Style="{StaticResource SurfaceCard}" Padding="20,16" Margin="0,0,0,14">
+              <StackPanel>
+                <TextBlock Text="积分与额度明细" Style="{StaticResource CardSectionTitle}"/>
+                <TextBlock Text="{Binding DetailHint}" FontSize="11.5" Foreground="{DynamicResource MutedBrush}"
+                           TextWrapping="Wrap" Margin="0,4,0,12"/>
+                <Border Background="{DynamicResource SubtleBrush}" CornerRadius="9" Padding="12,7" Margin="0,0,0,4">
+                  <Grid>
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition/>
+                      <ColumnDefinition Width="96"/>
+                      <ColumnDefinition Width="86"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="类别 / 到期时间" Foreground="{DynamicResource MutedBrush}" FontSize="11" FontWeight="SemiBold"/>
+                    <TextBlock Grid.Column="1" Text="剩余" HorizontalAlignment="Right" Foreground="{DynamicResource MutedBrush}" FontSize="11" FontWeight="SemiBold"/>
+                    <TextBlock Grid.Column="2" Text="总量" HorizontalAlignment="Right" Foreground="{DynamicResource MutedBrush}" FontSize="11" FontWeight="SemiBold"/>
+                  </Grid>
+                </Border>
+
+                <ScrollViewer MaxHeight="240" local:SmoothWheelScroll.Enabled="True"
+                              VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,0,6,0">
+                  <ItemsControl ItemsSource="{Binding Monitor.Buckets}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate>
+                        <Border BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,1,0,0" Padding="12,11">
+                          <Grid>
+                            <Grid.ColumnDefinitions>
+                              <ColumnDefinition/>
+                              <ColumnDefinition Width="96"/>
+                              <ColumnDefinition Width="86"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Margin="0,0,8,0">
+                              <TextBlock Text="{Binding Name}" FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                              <TextBlock Text="{Binding Expiry}" FontSize="11" Foreground="{DynamicResource MutedBrush}" Margin="0,2.5,0,0"/>
+                            </StackPanel>
+                            <TextBlock Grid.Column="1" Text="{Binding Remaining}" FontSize="18" FontWeight="Bold"
+                                       Typography.NumeralAlignment="Tabular" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                            <TextBlock Grid.Column="2" Text="{Binding Total}" FontSize="11.5" Foreground="{DynamicResource MutedBrush}"
+                                       Typography.NumeralAlignment="Tabular" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                          </Grid>
+                        </Border>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </ScrollViewer>
+
+                <TextBlock Text="连接账号后，这里会显示网站返回的积分或额度。" Foreground="{DynamicResource MutedBrush}"
+                           FontSize="12" TextWrapping="Wrap" Margin="4,12,0,2">
+                  <TextBlock.Style>
+                    <Style TargetType="TextBlock">
+                      <Setter Property="Visibility" Value="Collapsed"/>
+                      <Style.Triggers>
+                        <DataTrigger Binding="{Binding Monitor.Buckets.Count}" Value="0">
+                          <Setter Property="Visibility" Value="Visible"/>
+                        </DataTrigger>
+                      </Style.Triggers>
+                    </Style>
+                  </TextBlock.Style>
+                </TextBlock>
+              </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource SurfaceCard}" Padding="20,16">
+              <StackPanel>
+                <Grid>
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition/>
+                    <ColumnDefinition Width="Auto"/>
+                  </Grid.ColumnDefinitions>
+                  <TextBlock Text="本机领取记录" Style="{StaticResource CardSectionTitle}" VerticalAlignment="Center"/>
+                  <Button Grid.Column="1" Content="清空记录" Click="ClearRecords_Click"
+                          IsEnabled="{Binding Monitor.CanClearRecords}" Style="{StaticResource DangerGhostButton}"
+                          MinHeight="24" Padding="8,2" FontSize="11"
+                          ToolTip="清空当前账号的本地领取记录（保留当天防重复状态）"
+                          AutomationProperties.Name="清空本机领取记录"/>
+                </Grid>
+                <TextBlock Text="{Binding RecordsHint}" Foreground="{DynamicResource MutedBrush}"
+                           FontSize="11.5" TextWrapping="Wrap" Margin="0,4,0,10"/>
+                <ScrollViewer MaxHeight="220" local:SmoothWheelScroll.Enabled="True"
+                              VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,0,6,0">
+                  <ItemsControl ItemsSource="{Binding Monitor.Records}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate>
+                        <Border BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,1,0,0" Padding="0,10">
+                          <StackPanel>
+                            <DockPanel>
+                              <Border Style="{StaticResource Badge}" DockPanel.Dock="Left">
+                                <TextBlock Text="{Binding State}" Style="{StaticResource BadgeText}"/>
+                              </Border>
+                              <TextBlock Text="{Binding Time}" Foreground="{DynamicResource MutedBrush}"
+                                         FontSize="11" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                         Typography.NumeralAlignment="Tabular"/>
+                            </DockPanel>
+                            <TextBlock Text="{Binding Message}" TextWrapping="Wrap" FontSize="12"
+                                       Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,6,0,0"/>
+                          </StackPanel>
+                        </Border>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </ScrollViewer>
+                <TextBlock Text="尚无本机领取记录" Foreground="{DynamicResource MutedBrush}" FontSize="12" Margin="0,4,0,0">
+                  <TextBlock.Style>
+                    <Style TargetType="TextBlock">
+                      <Setter Property="Visibility" Value="Collapsed"/>
+                      <Style.Triggers>
+                        <DataTrigger Binding="{Binding Monitor.Records.Count}" Value="0">
+                          <Setter Property="Visibility" Value="Visible"/>
+                        </DataTrigger>
+                      </Style.Triggers>
+                    </Style>
+                  </TextBlock.Style>
+                </TextBlock>
+              </StackPanel>
+            </Border>
+          </StackPanel>
+
+          <!-- 右翼：账号与每日计划控制舱 -->
+          <Border Grid.Column="2" Style="{StaticResource SurfaceCard}" Padding="20,16" VerticalAlignment="Top">
+            <StackPanel>
+              <TextBlock Text="{Binding SettingsTitle}" Style="{StaticResource CardSectionTitle}"/>
+
+              <!-- 单账号连接状态槽（登录后隐藏连接按钮，退出后才可重新连接） -->
+              <Border Background="{DynamicResource SubtleBrush}" BorderBrush="{DynamicResource DividerBrush}"
+                      BorderThickness="1" CornerRadius="12" Padding="13,11" Margin="0,10,0,0">
+                <StackPanel>
+                  <Grid>
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="*"/>
+                      <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <Grid VerticalAlignment="Center" Margin="0,0,8,0">
+                      <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                      </Grid.ColumnDefinitions>
+                      <Border Grid.Column="0" VerticalAlignment="Center">
+                        <Border.Style>
+                          <Style TargetType="Border" BasedOn="{StaticResource Badge}">
+                            <Style.Triggers>
+                              <DataTrigger Binding="{Binding Monitor.AuthStateKey}" Value="ready">
+                                <Setter Property="Background" Value="{DynamicResource GreenBadgeBackground}"/>
+                              </DataTrigger>
+                              <DataTrigger Binding="{Binding Monitor.AuthStateKey}" Value="issue">
+                                <Setter Property="Background" Value="{DynamicResource DangerBadgeBackground}"/>
+                              </DataTrigger>
+                            </Style.Triggers>
+                          </Style>
+                        </Border.Style>
+                        <StackPanel Orientation="Horizontal">
+                          <Ellipse Width="5.5" Height="5.5" VerticalAlignment="Center" Margin="0,0,5,0">
+                            <Ellipse.Style>
+                              <Style TargetType="Ellipse">
+                                <Setter Property="Fill" Value="{DynamicResource MutedBrush}"/>
+                                <Style.Triggers>
+                                  <DataTrigger Binding="{Binding Monitor.AuthStateKey}" Value="ready">
+                                    <Setter Property="Fill" Value="{DynamicResource SuccessBrush}"/>
+                                  </DataTrigger>
+                                  <DataTrigger Binding="{Binding Monitor.AuthStateKey}" Value="issue">
+                                    <Setter Property="Fill" Value="{DynamicResource DangerBrush}"/>
+                                  </DataTrigger>
+                                </Style.Triggers>
+                              </Style>
+                            </Ellipse.Style>
+                          </Ellipse>
+                          <TextBlock Text="{Binding Monitor.AuthBadgeText}">
+                            <TextBlock.Style>
+                              <Style TargetType="TextBlock" BasedOn="{StaticResource BadgeText}">
+                                <Style.Triggers>
+                                  <DataTrigger Binding="{Binding Monitor.AuthStateKey}" Value="ready">
+                                    <Setter Property="Foreground" Value="{DynamicResource GreenBadgeForeground}"/>
+                                  </DataTrigger>
+                                  <DataTrigger Binding="{Binding Monitor.AuthStateKey}" Value="issue">
+                                    <Setter Property="Foreground" Value="{DynamicResource DangerBadgeForeground}"/>
+                                  </DataTrigger>
+                                </Style.Triggers>
+                              </Style>
+                            </TextBlock.Style>
+                          </TextBlock>
+                        </StackPanel>
+                      </Border>
+                      <TextBlock Grid.Column="1" Text="{Binding Monitor.AuthIdentityText}" FontSize="12.5" FontWeight="SemiBold"
+                                 VerticalAlignment="Center" Margin="8,0,0,0" TextTrimming="CharacterEllipsis"
+                                 ToolTip="{Binding Monitor.AuthIdentityText}"/>
+                    </Grid>
+                    <Button Grid.Column="1" x:Name="CreditLogoutButton" Content="退出登录" Click="Disconnect_Click"
+                            IsEnabled="{Binding Monitor.CanDisconnect}" Style="{StaticResource DangerGhostButton}"
+                            MinHeight="28" Padding="9,4" FontSize="11.5"
+                            Visibility="{Binding Monitor.ShowDisconnectOnly, Converter={StaticResource CreditVisibility}}"/>
+                  </Grid>
+
+                  <TextBlock Text="{Binding ConnectionHint}" TextWrapping="Wrap"
+                             Foreground="{DynamicResource MutedBrush}" FontSize="11" LineHeight="16" Margin="0,7,0,0"
+                             Visibility="{Binding Monitor.ShowConnectAction, Converter={StaticResource CreditVisibility}}"/>
+                  <TextBlock Text="{Binding Monitor.AuthSubtext}" TextWrapping="Wrap"
+                             Foreground="{DynamicResource MutedBrush}" FontSize="11" LineHeight="16" Margin="0,6,0,0"
+                             Visibility="{Binding Monitor.IsSignedIn, Converter={StaticResource CreditVisibility}}"/>
+
+                  <Button x:Name="CreditConnectButton" Content="连接账号" Click="Connect_Click"
+                          IsEnabled="{Binding Monitor.CanConnect}" Style="{StaticResource PrimaryButton}"
+                          MinHeight="32" Padding="14,5" FontSize="12" Margin="0,10,0,0"
+                          Visibility="{Binding Monitor.ShowConnectAction, Converter={StaticResource CreditVisibility}}"/>
+
+                  <UniformGrid Columns="2" Margin="0,10,-8,0"
+                               Visibility="{Binding Monitor.ShowReloginAction, Converter={StaticResource CreditVisibility}}">
+                    <Button x:Name="CreditReloginButton" Content="重新登录" Click="Connect_Click"
+                            IsEnabled="{Binding Monitor.CanConnect}" Style="{StaticResource PrimaryButton}"
+                            MinHeight="30" Padding="10,4" FontSize="11.5" Margin="0,0,8,0"/>
+                    <Button Content="退出登录" Click="Disconnect_Click"
+                            IsEnabled="{Binding Monitor.CanDisconnect}" Style="{StaticResource DangerGhostButton}"
+                            MinHeight="30" Padding="10,4" FontSize="11.5" Margin="0,0,8,0"/>
+                  </UniformGrid>
+                </StackPanel>
+              </Border>
+
+              <Separator Margin="0,16,0,16"/>
+
+              <StackPanel x:Name="ClaimSchedule"
+                          Visibility="{Binding Monitor.SupportsAutoClaim, Converter={StaticResource CreditVisibility}}"
+                          Margin="0,0,0,14">
+                <CheckBox Content="每日自动领取免费积分" Style="{StaticResource ToggleSwitch}"
+                          IsChecked="{Binding AutoClaim}" Margin="0,0,0,12"/>
+                <TextBlock Text="执行时间（北京时间）" Style="{StaticResource FieldTitle}"/>
+                <TextBox x:Name="RunAtEditor" Text="{Binding RunAt, UpdateSourceTrigger=PropertyChanged}"
+                         AutomationProperties.Name="每日领取时间"/>
+              </StackPanel>
+
+              <StackPanel x:Name="DoubaoSchedule"
+                          Visibility="{Binding Monitor.UsesDoubaoDesktop, Converter={StaticResource CreditVisibility}}"
+                          Margin="0,0,0,14">
+                <CheckBox Content="自动签到" Style="{StaticResource ToggleSwitch}"
+                          IsChecked="{Binding AutoDoubaoDesktop}" Margin="0,0,0,12"/>
+                <CheckBox x:Name="DoubaoSilentToggle" Content="无感后台签到（独立桌面）" Style="{StaticResource ToggleSwitch}"
+                          IsChecked="{Binding DoubaoSilentDesktop}" Margin="0,0,0,10"/>
+
+                <!-- 独立豆包实例状态槽（自动监听关闭即刷新，就绪后隐藏登录并支持退出重置） -->
+                <Border Background="{DynamicResource SubtleBrush}" BorderBrush="{DynamicResource DividerBrush}"
+                        BorderThickness="1" CornerRadius="11" Padding="12,10" Margin="0,0,0,12">
+                  <StackPanel>
+                    <Grid>
+                      <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                      </Grid.ColumnDefinitions>
+                      <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <TextBlock Text="独立豆包实例" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                        <Border Margin="8,0,0,0" VerticalAlignment="Center">
+                          <Border.Style>
+                            <Style TargetType="Border" BasedOn="{StaticResource Badge}">
+                              <Style.Triggers>
+                                <DataTrigger Binding="{Binding Monitor.DoubaoSilentStateKey}" Value="ready">
+                                  <Setter Property="Background" Value="{DynamicResource GreenBadgeBackground}"/>
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding Monitor.DoubaoSilentStateKey}" Value="working">
+                                  <Setter Property="Background" Value="{DynamicResource WarningBadgeBackground}"/>
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding Monitor.DoubaoSilentStateKey}" Value="issue">
+                                  <Setter Property="Background" Value="{DynamicResource DangerBadgeBackground}"/>
+                                </DataTrigger>
+                              </Style.Triggers>
+                            </Style>
+                          </Border.Style>
+                          <StackPanel Orientation="Horizontal">
+                            <Ellipse Width="5" Height="5" VerticalAlignment="Center" Margin="0,0,5,0">
+                              <Ellipse.Style>
+                                <Style TargetType="Ellipse">
+                                  <Setter Property="Fill" Value="{DynamicResource MutedBrush}"/>
+                                  <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Monitor.DoubaoSilentStateKey}" Value="ready">
+                                      <Setter Property="Fill" Value="{DynamicResource SuccessBrush}"/>
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding Monitor.DoubaoSilentStateKey}" Value="working">
+                                      <Setter Property="Fill" Value="{DynamicResource WarningBrush}"/>
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding Monitor.DoubaoSilentStateKey}" Value="issue">
+                                      <Setter Property="Fill" Value="{DynamicResource DangerBrush}"/>
+                                    </DataTrigger>
+                                  </Style.Triggers>
+                                </Style>
+                              </Ellipse.Style>
+                            </Ellipse>
+                            <TextBlock Text="{Binding Monitor.DoubaoSilentBadgeText}">
+                              <TextBlock.Style>
+                                <Style TargetType="TextBlock" BasedOn="{StaticResource BadgeText}">
+                                  <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Monitor.DoubaoSilentStateKey}" Value="ready">
+                                      <Setter Property="Foreground" Value="{DynamicResource GreenBadgeForeground}"/>
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding Monitor.DoubaoSilentStateKey}" Value="working">
+                                      <Setter Property="Foreground" Value="{DynamicResource WarningBadgeForeground}"/>
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding Monitor.DoubaoSilentStateKey}" Value="issue">
+                                      <Setter Property="Foreground" Value="{DynamicResource DangerBadgeForeground}"/>
+                                    </DataTrigger>
+                                  </Style.Triggers>
+                                </Style>
+                              </TextBlock.Style>
+                            </TextBlock>
+                          </StackPanel>
+                        </Border>
+                      </StackPanel>
+                      <Button Grid.Column="1" x:Name="DoubaoSilentLogoutButton" Content="退出独立登录" Click="DoubaoSilentReset_Click"
+                              IsEnabled="{Binding Monitor.CanSave}" Style="{StaticResource DangerGhostButton}"
+                              MinHeight="26" Padding="8,2" FontSize="11"
+                              Visibility="{Binding Monitor.IsDoubaoSilentReady, Converter={StaticResource CreditVisibility}}"/>
+                    </Grid>
+
+                    <TextBlock Text="{Binding Monitor.DoubaoSilentProfileText}" FontSize="11" LineHeight="16"
+                               Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="0,6,0,0"/>
+
+                    <StackPanel Orientation="Horizontal" Margin="0,9,0,0"
+                                Visibility="{Binding Monitor.ShowDoubaoSilentActionRow, Converter={StaticResource CreditVisibility}}">
+                      <Button x:Name="DoubaoSilentLoginButton" Content="登录独立豆包" Click="DoubaoSilentLogin_Click"
+                              IsEnabled="{Binding Monitor.CanSave}" MinHeight="30" Padding="12,4" FontSize="11.5"
+                              Visibility="{Binding Monitor.ShowDoubaoSilentLogin, Converter={StaticResource CreditVisibility}}"
+                              ToolTip="打开独立配置的豆包客户端，登录同一账号后关闭即可自动就绪"/>
+                      <Button Content="等待关闭登录窗…" IsEnabled="False" MinHeight="30" Padding="12,4" FontSize="11.5"
+                              Visibility="{Binding Monitor.IsDoubaoSilentLoginActive, Converter={StaticResource CreditVisibility}}"/>
+                      <Button Content="重新登录" Click="DoubaoSilentLogin_Click"
+                              IsEnabled="{Binding Monitor.CanSave}" Style="{StaticResource PrimaryButton}"
+                              MinHeight="28" Padding="11,4" FontSize="11.5"
+                              Visibility="{Binding Monitor.ShowDoubaoSilentRelogin, Converter={StaticResource CreditVisibility}}"/>
+                      <Button Content="退出独立登录" Click="DoubaoSilentReset_Click"
+                              IsEnabled="{Binding Monitor.CanSave}" Style="{StaticResource DangerGhostButton}"
+                              MinHeight="28" Padding="9,4" FontSize="11.5" Margin="6,0,0,0"
+                              Visibility="{Binding Monitor.ShowDoubaoSilentRelogin, Converter={StaticResource CreditVisibility}}"/>
+                    </StackPanel>
+                  </StackPanel>
+                </Border>
+
+                <TextBlock Text="执行时间（北京时间）" Style="{StaticResource FieldTitle}"/>
+                <TextBox Text="{Binding RunAt, UpdateSourceTrigger=PropertyChanged}"
+                         AutomationProperties.Name="豆包签到时间"/>
+              </StackPanel>
+
+              <TextBlock Text="刷新间隔（5–120 分钟）" Style="{StaticResource FieldTitle}"/>
+              <TextBox x:Name="RefreshMinutesEditor" Text="{Binding Minutes, UpdateSourceTrigger=PropertyChanged}"
+                       AutomationProperties.Name="积分刷新间隔"/>
+              <TextBlock Text="{Binding SettingsHint}" Foreground="{DynamicResource MutedBrush}"
+                         FontSize="11" LineHeight="17" TextWrapping="Wrap" Margin="0,12,0,0"/>
+            </StackPanel>
+          </Border>
+        </Grid>
+      </StackPanel>
+    </ScrollViewer>
+
+    <!-- 底部悬浮玻璃保存条 -->
+    <Border Grid.Row="1" Background="{DynamicResource GlassDockBrush}"
+            BorderBrush="{DynamicResource GlassBorderBrush}" BorderThickness="1"
+            CornerRadius="14" Padding="16,10" Margin="0,8,0,10">
+      <Grid>
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition/>
+          <ColumnDefinition Width="Auto"/>
+        </Grid.ColumnDefinitions>
+        <StackPanel VerticalAlignment="Center">
+          <TextBlock Text="{Binding Monitor.Feedback}" FontSize="11.5" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap"/>
+          <TextBlock Text="{Binding Validation}" Foreground="{DynamicResource DangerBrush}" FontSize="11.5" TextWrapping="Wrap"/>
+        </StackPanel>
+        <Button Grid.Column="1" Content="{Binding SaveLabel}" Click="Save_Click"
+                IsEnabled="{Binding Monitor.CanSave}" Style="{StaticResource PrimaryButton}" Margin="16,0,0,0"/>
+      </Grid>
+    </Border>
+  </Grid>
+</UserControl>

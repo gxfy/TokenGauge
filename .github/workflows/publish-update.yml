@@ -1,0 +1,51 @@
+name: Publish update package
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: tokengauge-update-package
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.repository == 'gxfy/TokenGauge' && github.ref == 'refs/heads/main'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
+        with:
+          dotnet-version: '10.0.x'
+      - uses: oras-project/setup-oras@22ce207df3b08e061f537244349aac6ae1d214f6 # v1.2.4
+        with:
+          version: 1.2.3
+      - name: Test
+        shell: pwsh
+        run: ./scripts/test.ps1 -Windows
+      - name: Build installer and portable ZIP
+        shell: pwsh
+        run: |
+          choco install nsis --yes --no-progress
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ./scripts/package-release.ps1
+      - name: Upload update package
+        shell: pwsh
+        working-directory: artifacts/release
+        env:
+          REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $manifest = Get-Content -LiteralPath latest.json -Raw | ConvertFrom-Json
+          $version = $manifest.version
+          if ($version -notmatch '^\d+\.\d+\.\d+$') { throw '更新包只发布正式版本。' }
+          $env:REGISTRY_TOKEN | oras login ghcr.io --username $env:GITHUB_ACTOR --password-stdin
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $installer = "TokenGauge-$version-windows-x64-setup.exe"
+          $portable = "TokenGauge-$version-windows-x64.zip"
+          oras push "ghcr.io/gxfy/tokengauge:${version},latest" --image-spec v1.0 --config 'latest.json:application/vnd.tokengauge.update.v1+json' --annotation 'org.opencontainers.image.source=https://github.com/gxfy/TokenGauge' "${installer}:application/octet-stream" "${portable}:application/zip" 'SHA256SUMS.txt:text/plain'
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
