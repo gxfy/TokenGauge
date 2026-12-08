@@ -14,6 +14,7 @@
 </p>
 
 <p>
+  <a href="https://github.com/gxfy/TokenGauge/releases"><strong>下载最新版 ↗</strong></a> ·
   <a href="#重要提醒">重要提醒</a> ·
   <a href="#核心功能">核心功能</a> ·
   <a href="#界面预览">界面预览</a> ·
@@ -123,6 +124,8 @@
 ---
 
 ## 快速上手
+
+打开 [GitHub Releases](https://github.com/gxfy/TokenGauge/releases) 查看更新日志，在最新版的 **Assets** 中下载 Windows x64 安装包（`TokenGauge-<版本>-windows-x64-setup.exe`）或便携包（`TokenGauge-<版本>-windows-x64.zip`）。
 
 ### 运行环境
 

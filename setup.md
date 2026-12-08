@@ -71,3 +71,7 @@
 在 GitHub 仓库的 Actions 页面选择 **Publish update package**，在 main 分支运行。工作流先运行测试和打包，再将安装包、便携 ZIP、校验文件和更新清单上传到 `ghcr.io/gxfy/tokengauge`，同时更新版本标签和 `latest` 标签。
 
 首次发布后，在包的 **Package settings** 中将可见性设为 **Public**，桌面端才能匿名读取。软件只从这个包检查更新。现有安装若仍使用旧的更新源，可手动安装 GitHub 版。已保存的多站点会话仍按原站点匹配。
+
+## 在 GitHub Releases 提供下载
+
+更新包上传到 GitHub Packages 后，在 GitHub Releases 为同一版本创建发布。标签使用 `v<版本>`，并指向生成该更新包的提交。填写本次更新内容，上传同一份安装包、便携 ZIP 和 `SHA256SUMS.txt`。发布后，用未登录的浏览器从 README 的「下载最新版」进入，检查更新日志和下载附件。
