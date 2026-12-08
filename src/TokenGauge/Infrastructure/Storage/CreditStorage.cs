@@ -7,7 +7,17 @@ namespace TokenGauge;
 public sealed class CreditStorage(CreditProvider provider, bool demo = false, string? directory = null) : ICreditStorage
 {
     private readonly string _directory = directory ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "TokenGauge", demo ? "Demo" : "Profile");
+    private readonly Func<string?> _readInstalledTraeDeviceId = demo || provider != CreditProvider.Trae
+        ? static () => null
+        : TraeDeviceIdentity.TryReadInstalledDeviceId;
     private bool _readable = true;
+
+    internal CreditStorage(CreditProvider provider, string directory, Func<string?> readInstalledTraeDeviceId)
+        : this(provider, directory: directory)
+    {
+        _readInstalledTraeDeviceId = readInstalledTraeDeviceId;
+    }
+
     public async Task<CreditSettings> LoadSettingsAsync(CancellationToken ct)
     {
         try { var settings = await ReadAsync<CreditSettings>("settings.json", false, ct) ?? new(); settings.Validate(); return settings; }
@@ -21,19 +31,24 @@ public sealed class CreditStorage(CreditProvider provider, bool demo = false, st
         var session = await ReadAsync<CreditSession>("session.bin", true, ct);
         if (session is null) return null;
         session.Validate(provider);
-        if (provider == CreditProvider.Trae && session.Identity is { } sessionIdentity && TraeDeviceIdentity.TryReadInstalledDeviceId() is { } installedDeviceId && sessionIdentity.DeviceId != installedDeviceId)
+        if (provider == CreditProvider.Trae && session.Identity is { } identity)
         {
-            await GetIdentityAsync(ct);
-            sessionIdentity.DeviceId = installedDeviceId;
-            session.DeviceId = installedDeviceId;
-            session.Validate(provider);
-            await WriteAsync("session.bin", session, true, ct);
-        }
-        if (provider == CreditProvider.Trae && session.Identity is { } identity && identity.AppVersion != CreditIdentity.CurrentTraeAppVersion)
-        {
-            identity.AppVersion = CreditIdentity.CurrentTraeAppVersion;
-            session.Validate(provider);
-            await WriteAsync("session.bin", session, true, ct);
+            var installedDeviceId = await Task.Run(_readInstalledTraeDeviceId, ct);
+            var deviceId = identity.DeviceId;
+            if (!IsUsableTraeDeviceId(deviceId) || (installedDeviceId is not null && deviceId != installedDeviceId))
+                deviceId = (await GetIdentityAsync(installedDeviceId, ct)).DeviceId;
+
+            if (identity.DeviceId != deviceId || identity.AppVersion != CreditIdentity.CurrentTraeAppVersion)
+            {
+                if (identity.DeviceId != deviceId)
+                {
+                    identity.DeviceId = deviceId;
+                    session.DeviceId = deviceId;
+                }
+                identity.AppVersion = CreditIdentity.CurrentTraeAppVersion;
+                session.Validate(provider);
+                await WriteAsync("session.bin", session, true, ct);
+            }
         }
         return session;
     }
@@ -57,30 +72,29 @@ public sealed class CreditStorage(CreditProvider provider, bool demo = false, st
     public Task SaveJournalAsync(CreditJournal journal, CancellationToken ct) => WriteAsync("journal.bin", journal, true, ct);
     private static bool ValidAttempt(CreditAttemptState state, string? message, CreditAttemptError? error) =>
         Enum.IsDefined(state) && message is { Length: <= 1024 } && error is not { IsValid: false };
-    public async Task<CreditIdentity> GetIdentityAsync(CancellationToken ct)
+    public async Task<CreditIdentity> GetIdentityAsync(CancellationToken ct) =>
+        await GetIdentityAsync(await Task.Run(_readInstalledTraeDeviceId, ct), ct);
+
+    private async Task<CreditIdentity> GetIdentityAsync(string? installedDeviceId, CancellationToken ct)
     {
         // 安装身份与登录会话分开保存，退出或换账号不生成新设备。
         var value = await ReadAsync<CreditIdentity>("identity.bin", true, ct);
         if (value is not null)
         {
             // 旧候选可能写入占位设备值或旧客户端版本；有效设备身份和密钥继续保留。
-            var changed = false;
-            var installedDeviceId = TraeDeviceIdentity.TryReadInstalledDeviceId();
-            if (installedDeviceId is { } officialDeviceId && value.DeviceId != officialDeviceId)
-            { value.DeviceId = officialDeviceId; changed = true; }
-            else if (value.DeviceId == "0" || value.DeviceId.Length > 24 || value.DeviceId.Any(c => c is < '0' or > '9'))
-            { value.DeviceId = CreditIdentity.CreateDeviceId(); changed = true; }
-            if (value.AppVersion != CreditIdentity.CurrentTraeAppVersion)
-            {
-                value.AppVersion = CreditIdentity.CurrentTraeAppVersion;
-                changed = true;
-            }
+            var deviceId = installedDeviceId ?? (IsUsableTraeDeviceId(value.DeviceId) ? value.DeviceId : CreditIdentity.CreateDeviceId());
+            var changed = deviceId != value.DeviceId || value.AppVersion != CreditIdentity.CurrentTraeAppVersion;
+            value.DeviceId = deviceId;
+            value.AppVersion = CreditIdentity.CurrentTraeAppVersion;
             value.Validate();
             if (changed) await WriteAsync("identity.bin", value, true, ct);
             return value;
         }
-        value = CreditIdentity.Create(); await WriteAsync("identity.bin", value, true, ct); return value;
+        value = CreditIdentity.Create(installedDeviceId); await WriteAsync("identity.bin", value, true, ct); return value;
     }
+    private static bool IsUsableTraeDeviceId(string? value) =>
+        value is { Length: >= 1 and <= 24 } && value.All(c => c is >= '0' and <= '9') && value.Any(c => c != '0');
+
     private string FilePath(string suffix) => Path.Combine(_directory, "credits-" + provider.FileId() + "-" + suffix);
     private Task<T?> ReadAsync<T>(string suffix, bool protect, CancellationToken ct) where T : class => Task.Run(() =>
     {

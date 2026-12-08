@@ -4,7 +4,6 @@
 
 ## Current Task
 
-
 - 联调通用 `QuantumNous/new-api` 多站点真实登录（账密+2FA、Turnstile 安全网页登录、访问令牌直连、新版 Bearer+`Origin` 续期与经典 `session` Cookie、多货币换算、按需复制 Key 与手动/定时每日签到到账）。
 - 联调通用 `sub2api` 多站点真实登录（含邮箱密码/2FA、人机验证网页登录、管理员/普通用户角色分页字段与非 OpenAI 平台账号响应）。
 - 联调 GitHub Packages 更新源，实测应用内检查、下载、向导覆盖安装、卸载保留数据与桌面快捷方式继承。
@@ -20,4 +19,5 @@
 
 ## History
 
+- 修复 TRAE 旧会话的设备占位值在未安装客户端时无法迁移的问题。有官方设备 ID 时优先使用，否则复用 TokenGauge 保存的本机 ID。两种环境均通过离线回归测试。
 - 首次发布到 GitHub 的源码从当前版本整理。桌面更新改用 GitHub Packages。安装包、便携 ZIP 和更新清单由 [发布工作流](setup.md#发布更新包) 生成。

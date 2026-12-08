@@ -96,7 +96,7 @@ New-API 会话保存在 `newapi-sessions.bin`，记录监控 ID、来源、身�
 
 ## 每日积分
 
-`CreditProvider` 区分 TRAE、WorkBuddy、豆包和 MiniMax Code；`CreditSession` 与 API 站点的凭据分别保存。TRAE 附固定本机设备身份和签名密钥，优先使用已安装 TRAE `storage.json` 键名中的官方本机设备 ID，缺失时生成并持久化数字 ID；退出不删除 identity，旧占位或工具生成 ID迁移到官方本机 ID时保留密钥。WorkBuddy 保存已核对的国内版来源及必要令牌；豆包保存本站必要 Cookie，以及当前独立登录页实际请求中的 DeviceId/WebId；MiniMax Code 保存独立 OAuth 设备码授权得到的访问令牌与一次性轮换刷新令牌，绝不读取原客户端 `~/.minimax` 文件。不保存密码或完整响应。
+`CreditProvider` 区分 TRAE、WorkBuddy、豆包和 MiniMax Code；`CreditSession` 与 API 站点的凭据分别保存。TRAE 附固定本机设备身份和签名密钥，优先从已安装 TRAE 的 `storage.json` 键名中提取官方数字设备 ID。旧会话含占位 ID 且取不到官方 ID 时，复用 TokenGauge 保存的数字 ID，缺失时生成并持久化。迁移会保留会话签名密钥，退出登录也会保留本机设备身份。WorkBuddy 保存已核对的国内版来源及必要令牌；豆包保存本站必要 Cookie，以及当前独立登录页实际请求中的 DeviceId/WebId；MiniMax Code 保存独立 OAuth 设备码授权得到的访问令牌与一次性轮换刷新令牌，绝不读取原客户端 `~/.minimax` 文件。不保存密码或完整响应。
 
 `CreditSnapshot` 包含账号、套餐、北京时间业务日、领取资格、积分桶/窗口、可选签到进度摘要与成功时间。`CreditBucket` 的剩余、总量、到期、窗口/不限与单位（如 `%`、`次`）分别保留；零与未知不同，窗口不相加。接口数字超出安全求和范围时按未知处理；WorkBuddy 分页缺失或重复不显示部分总额。
 

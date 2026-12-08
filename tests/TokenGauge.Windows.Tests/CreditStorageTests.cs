@@ -13,7 +13,7 @@ public class CreditStorageTests
         var path = Path.Combine(Path.GetTempPath(), "TokenGauge-credit-test-" + Guid.NewGuid().ToString("N"));
         try
         {
-            var trae = new CreditStorage(CreditProvider.Trae, directory: path); var work = new CreditStorage(CreditProvider.WorkBuddy, directory: path); var doubao = new CreditStorage(CreditProvider.Doubao, directory: path);
+            var trae = new CreditStorage(CreditProvider.Trae, path, static () => null); var work = new CreditStorage(CreditProvider.WorkBuddy, directory: path); var doubao = new CreditStorage(CreditProvider.Doubao, directory: path);
             var identity = await trae.GetIdentityAsync(default);
             await trae.SaveSessionAsync(new() { Provider = CreditProvider.Trae, AccountId = "fictional-trae", AccessToken = "fictional-trae-token", Identity = identity }, default);
             await work.SaveSessionAsync(new() { Provider = CreditProvider.WorkBuddy, AccountId = "fictional-wb", AccessToken = "fictional-wb-token", Domain = "www.codebuddy.cn" }, default);
@@ -22,7 +22,7 @@ public class CreditStorageTests
             foreach (var file in Directory.GetFiles(path)) { var content = Encoding.UTF8.GetString(await File.ReadAllBytesAsync(file)); Assert.DoesNotContain("fictional", content); Assert.DoesNotContain("PRIVATE KEY", content); }
             Assert.Equal("fictional-wb", (await work.LoadSessionAsync(default))!.AccountId); Assert.Equal("fictional-db", (await doubao.LoadSessionAsync(default))!.AccountId);
             await trae.SaveSessionAsync(null, default); Assert.Null(await trae.LoadSessionAsync(default)); Assert.Single((await trae.LoadJournalAsync(default)).Attempts);
-            Assert.Equal(identity.PrivateKey, (await new CreditStorage(CreditProvider.Trae, directory: path).GetIdentityAsync(default)).PrivateKey);
+            Assert.Equal(identity.PrivateKey, (await new CreditStorage(CreditProvider.Trae, path, static () => null).GetIdentityAsync(default)).PrivateKey);
             Assert.NotNull(await work.LoadSessionAsync(default));
         }
         finally { if (Directory.Exists(path)) Directory.Delete(path, true); }
@@ -33,7 +33,7 @@ public class CreditStorageTests
         var path = Path.Combine(Path.GetTempPath(), "TokenGauge-credit-test-" + Guid.NewGuid().ToString("N"));
         try
         {
-            var store = new CreditStorage(CreditProvider.Trae, directory: path);
+            var store = new CreditStorage(CreditProvider.Trae, path, static () => null);
             var current = await store.GetIdentityAsync(default);
             var device = current.DeviceId; var key = current.PrivateKey;
             current.AppVersion = "3.5.54";
@@ -50,7 +50,7 @@ public class CreditStorageTests
         var path = Path.Combine(Path.GetTempPath(), "TokenGauge-credit-test-" + Guid.NewGuid().ToString("N"));
         try
         {
-            var store = new CreditStorage(CreditProvider.Trae, directory: path); var current = await store.GetIdentityAsync(default);
+            var store = new CreditStorage(CreditProvider.Trae, path, static () => null); var current = await store.GetIdentityAsync(default);
             current.DeviceId = "0123456789abcdef0123456789abcdef";
             var payload = System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(current);
             await File.WriteAllBytesAsync(Path.Combine(path, "credits-trae-cn-identity.bin"), ProtectedData.Protect(payload, null, DataProtectionScope.CurrentUser));
@@ -60,21 +60,31 @@ public class CreditStorageTests
         }
         finally { if (Directory.Exists(path)) Directory.Delete(path, true); }
     }
-    [Fact]
-    public async Task PlaceholderTraeDeviceIdIsMigratedWhenLoadingSession()
+    [Theory]
+    [InlineData(null)]
+    [InlineData("12345678")]
+    public async Task PlaceholderTraeDeviceIdIsMigratedWhenLoadingSession(string? installedDeviceId)
     {
         var path = Path.Combine(Path.GetTempPath(), "TokenGauge-credit-test-" + Guid.NewGuid().ToString("N"));
         try
         {
-            var store = new CreditStorage(CreditProvider.Trae, directory: path);
-            var identity = await store.GetIdentityAsync(default);
+            var initial = new CreditStorage(CreditProvider.Trae, path, static () => null);
+            var identity = await initial.GetIdentityAsync(default);
+            var expectedDeviceId = installedDeviceId ?? identity.DeviceId;
             identity.DeviceId = "0";
-            await store.SaveSessionAsync(new() { Provider = CreditProvider.Trae, AccountId = "fictional-trae", AccessToken = "fictional-access", Identity = identity }, default);
+            await initial.SaveSessionAsync(new() { Provider = CreditProvider.Trae, AccountId = "fictional-trae", AccessToken = "fictional-access", Identity = identity }, default);
+            var store = new CreditStorage(CreditProvider.Trae, path, () => installedDeviceId);
             var loaded = await store.LoadSessionAsync(default);
             Assert.NotNull(loaded);
-            Assert.NotEqual("0", loaded!.Identity!.DeviceId);
-            Assert.Equal(loaded.Identity.DeviceId, loaded.DeviceId);
-            Assert.Equal(loaded.Identity.DeviceId, (await store.GetIdentityAsync(default)).DeviceId);
+            Assert.Equal(expectedDeviceId, loaded!.Identity!.DeviceId);
+            Assert.Equal(expectedDeviceId, loaded.DeviceId);
+            Assert.Equal(identity.PublicKey, loaded.Identity.PublicKey);
+            Assert.Equal(expectedDeviceId, (await initial.GetIdentityAsync(default)).DeviceId);
+
+            var saved = await File.ReadAllBytesAsync(Path.Combine(path, "credits-trae-cn-session.bin"));
+            var persisted = System.Text.Json.JsonSerializer.Deserialize<CreditSession>(ProtectedData.Unprotect(saved, null, DataProtectionScope.CurrentUser));
+            Assert.Equal(expectedDeviceId, persisted!.Identity!.DeviceId);
+            Assert.Equal(expectedDeviceId, persisted.DeviceId);
         }
         finally { if (Directory.Exists(path)) Directory.Delete(path, true); }
     }
@@ -175,14 +185,14 @@ public class CreditStorageTests
         var path = Path.Combine(Path.GetTempPath(), "TokenGauge-credit-test-" + Guid.NewGuid().ToString("N"));
         try
         {
-            var store = new CreditStorage(CreditProvider.Trae, directory: path);
+            var store = new CreditStorage(CreditProvider.Trae, path, static () => null);
             var identity = await store.GetIdentityAsync(default);
             var device = identity.DeviceId; var key = identity.PrivateKey; identity.AppVersion = "3.5.54";
             await store.SaveSessionAsync(new() { Provider = CreditProvider.Trae, AccountId = "fictional-trae", AccessToken = "fictional-access", Identity = identity }, default);
             var migrated = await store.LoadSessionAsync(default);
             Assert.Equal(CreditIdentity.CurrentTraeAppVersion, migrated!.Identity!.AppVersion);
             Assert.Equal(device, migrated.Identity.DeviceId); Assert.Equal(key, migrated.Identity.PrivateKey);
-            var reloaded = await new CreditStorage(CreditProvider.Trae, directory: path).LoadSessionAsync(default);
+            var reloaded = await new CreditStorage(CreditProvider.Trae, path, static () => null).LoadSessionAsync(default);
             Assert.Equal(CreditIdentity.CurrentTraeAppVersion, reloaded!.Identity!.AppVersion);
         }
         finally { if (Directory.Exists(path)) Directory.Delete(path, true); }

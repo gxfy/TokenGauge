@@ -70,10 +70,10 @@ public sealed class CreditIdentity
     public string PublicKey { get; set; } = "";
     public string ClientId { get; set; } = "ono9krqynydwx5";
     public string AppVersion { get; set; } = CurrentTraeAppVersion;
-    public static CreditIdentity Create()
+    public static CreditIdentity Create(string? deviceId = null)
     {
         using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
-        return new() { DeviceId = TraeDeviceIdentity.TryReadInstalledDeviceId() ?? CreateDeviceId(), MachineId = Convert.ToHexString(RandomNumberGenerator.GetBytes(32)).ToLowerInvariant(),
+        return new() { DeviceId = deviceId ?? CreateDeviceId(), MachineId = Convert.ToHexString(RandomNumberGenerator.GetBytes(32)).ToLowerInvariant(),
             PrivateKey = key.ExportPkcs8PrivateKeyPem(), PublicKey = key.ExportSubjectPublicKeyInfoPem() };
     }
     public void RotateKeyPair()
