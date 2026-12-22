@@ -13,6 +13,8 @@ public sealed class Sub2SiteConfig
     public bool ShowInTaskbar { get; set; } = true;
     public bool ShowOnHover { get; set; } = true;
     public List<SelectedAccount> Accounts { get; set; } = [];
+    public long? ScopedAccountId { get; set; }
+    public long[]? ScopedAccountIds { get; set; }
 
     public Sub2SiteConfig Clone() => new()
     {
@@ -21,6 +23,8 @@ public sealed class Sub2SiteConfig
         DisplayName = DisplayName,
         ShowInTaskbar = ShowInTaskbar,
         ShowOnHover = ShowOnHover,
+        ScopedAccountId = ScopedAccountId,
+        ScopedAccountIds = ScopedAccountIds is null ? null : [.. ScopedAccountIds],
         Accounts = Accounts.Select(a => new SelectedAccount { Id = a.Id, Alias = a.Alias }).ToList()
     };
 }
@@ -223,7 +227,17 @@ public sealed class MonitorSettings
                 site.Id = id;
                 site.Origin = origin.ToString();
                 site.DisplayName = string.IsNullOrWhiteSpace(site.DisplayName) ? origin.Host : site.DisplayName.Trim();
+                var scoped = site.ScopedAccountId is not null || site.ScopedAccountIds is not null;
                 site.Accounts = NormalizeSelectedAccounts(site.Accounts);
+                if (scoped)
+                {
+                    if (!Sub2ScopedTargets.TryRestore(site.ScopedAccountIds, site.ScopedAccountId, out var targets)) continue;
+                    site.Accounts = site.ScopedAccountIds is null
+                        ? [new SelectedAccount { Id = targets[0] }]
+                        : site.Accounts.Where(a => targets.Contains(a.Id)).ToList();
+                    site.ScopedAccountId = null;
+                    site.ScopedAccountIds = targets;
+                }
                 normalizedSites.Add(site);
             }
             Sub2Sites = normalizedSites;
@@ -349,17 +363,25 @@ public sealed class Storage(bool demo, string? directoryOverride = null)
                     var valid = new List<Sub2SiteSession>();
                     foreach (var s in list)
                     {
-                        if (s is null || string.IsNullOrWhiteSpace(s.SiteId) || s.Tokens is null ||
-                            string.IsNullOrWhiteSpace(s.Tokens.AccessToken) ||
-                            s.Tokens.AccessToken.Length > 32768 || s.Tokens.AccessToken.Any(char.IsControl))
-                            continue;
+                        if (s is null || string.IsNullOrWhiteSpace(s.SiteId)) continue;
+                        var tokens = s.Tokens;
+                        long[]? targets = null;
+                        if (s.ScopedAccountId is not null || s.ScopedAccountIds is not null || s.ScopedAccessKey is not null)
+                        {
+                            if (!Sub2ScopedTargets.TryRestore(s.ScopedAccountIds, s.ScopedAccountId, out targets) || tokens is not null ||
+                                !SiteClient.IsScopedAccessKeyFormat(s.ScopedAccessKey)) continue;
+                        }
+                        else if (tokens is null || string.IsNullOrWhiteSpace(tokens.AccessToken) ||
+                            tokens.AccessToken.Length > 32768 || tokens.AccessToken.Any(char.IsControl)) continue;
                         if (!Sub2Discovery.TryNormalizeOrigin(s.Origin, out var origin, out _) || origin is null)
                             continue;
                         valid.Add(s with
                         {
                             SiteId = s.SiteId.Trim(),
                             Origin = origin.ToString(),
-                            Tokens = s.Tokens with { RefreshToken = s.Tokens.RefreshToken ?? "" }
+                            ScopedAccountId = null,
+                            ScopedAccountIds = targets,
+                            Tokens = tokens is null ? null : tokens with { RefreshToken = tokens.RefreshToken ?? "" }
                         });
                     }
                     return valid;

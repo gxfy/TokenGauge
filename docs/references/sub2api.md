@@ -9,7 +9,7 @@
 1. 地址规范化：远端强制 HTTPS；仅本机 `localhost` / `127.0.0.1` / `[::1]` 允许 HTTP 调试；拒绝空白、控制字符、URL 内嵌账密与跨源重定向。
 2. `GET /api/v1/settings/public`（上限 256 KiB，不跟重定向）：需返回标准 `{"code":0,"data":{...}}` 并命中至少 5 个 `sub2api` 公开配置特征键（如 `site_name`、`version`、`api_base_url`、`registration_enabled`、`totp_enabled`、`turnstile_enabled`、`backend_mode_enabled`、`subscription_enabled`、`table_default_page_size`、`server_timezone`）。
 3. 交叉健康校验：`GET /health` 返回 `status = "ok"`，或 `GET /setup/status` 返回标准 `{"code":0,"data":{"needs_setup":...}}`。
-4. 若站点开启 `backend_mode_enabled`，明确提示无法登录；若开启 Turnstile / 腾讯 / 阿里云验证码，引导使用锁定至已验证同源的内置 WebView2「安全网页登录」。
+4. 若站点开启 `backend_mode_enabled`，不走普通账号登录；若开启 Turnstile / 腾讯 / 阿里云验证码，引导使用锁定至已验证同源的内置 WebView2「安全网页登录」。受限密钥不使用网页登录。
 
 ## 认证与身份识别
 
@@ -21,6 +21,9 @@
 | 令牌续期 | `POST /api/v1/auth/refresh` | 串行刷新并原子持久化新令牌 |
 | 退出登录 | `POST /api/v1/auth/logout` | 尽力通知服务端并清除本地对应站点会话 |
 | 当前身份与角色 | `GET /api/v1/auth/me` | 根据 `role`（`admin` / `user`）自动切换管理员视图与普通用户视图 |
+| 受限密钥连接 | `GET /api/v1/admin/accounts/{id}/usage` | 仅对同源请求发送 `x-api-key`；不请求身份、列表或强制刷新，不自动跳转或降级 |
+
+受限模式参考[上游管理员访问密钥文档](https://github.com/Wei-Shaw/sub2api/blob/main/docs/admin-api-keys.md)。使用 `adm_sc_` 格式检查来拒绝旧式全权密钥；新版全权密钥的格式相同，无法靠前缀判断权限。站点管理员应只授权分组及账号类型规则中的 `accounts.usage.read`。同一接口也可能返回其他额度或状态字段，TokenGauge 仅提取 5h / 7d 窗口、重置时间及必要错误状态。
 
 ## 只读监控接口（仅 GET，绝不调用写接口）
 

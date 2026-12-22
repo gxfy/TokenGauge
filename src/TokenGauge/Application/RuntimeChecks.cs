@@ -531,6 +531,42 @@ internal static class RuntimeChecks
         scroller.ScrollToTop();
         main.PreviewSettings(false);
         checks.AddRange(await CreditRuntimeChecks.RunAsync(main, widget, controller, directory));
+        var scopedSiteInfo = new Sub2PublicSiteInfo(new Uri("https://scoped.example.invalid"), "示例 · 受限额度", "", "", "",
+            false, true, false, false, false, false, false, false, false);
+        var sampled = DateTimeOffset.UtcNow;
+        var scoped = await controller.AddSub2ScopedSiteAsync(scopedSiteInfo, "adm_sc_fictional_demo_fixture",
+            new Dictionary<long, AccountUsage>
+            {
+                [201] = new(new QuotaWindow(10, sampled.AddHours(3)), new QuotaWindow(25, sampled.AddDays(2)), null, sampled),
+                [202] = new(new QuotaWindow(41, sampled.AddHours(4)), new QuotaWindow(65, sampled.AddDays(5)), null, sampled)
+            });
+        try
+        {
+            main.PreviewSub2(scoped.SiteId);
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            main.UpdateLayout();
+            Check(main.ActiveSub2View is { } scopedView && ReferenceEquals(scopedView.Site, scoped) &&
+                scopedView.AccountListControl.Items.Count == 2 &&
+                Descendants<TextBlock>(scopedView.AccountListControl).Count(t => t.IsVisible && t.Text.StartsWith("账号 #20", StringComparison.Ordinal)) == 2,
+                "Scoped sub2 page renders both rows using the regular account list");
+            App.Capture(main, Path.Combine(directory, "sub2-scoped.png"));
+            controller.UpdateDisplay();
+            widget.ShowDetails();
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            var headers = Descendants<TextBlock>(widget.PreviewDetails).Where(t => t.IsVisible).Select(t => t.Text).ToArray();
+            Check(widget.IsDetailsOpen && widget.DetailRowCount == controller.HoverAccounts.Count &&
+                controller.HoverAccounts.Any(row => row.SiteId == adminSite.SiteId) &&
+                controller.HoverAccounts.Count(row => row.SiteId == scoped.SiteId) == 2 &&
+                headers.Count(text => text == "账号") == 1,
+                "Hover renders scoped and admin rows in one account table");
+            App.Capture(widget.PreviewDetails, Path.Combine(directory, "details-scoped-and-admin.png"));
+        }
+        finally
+        {
+            widget.CloseDetails();
+            main.PreviewDashboard();
+            await controller.RemoveSub2SiteAsync(scoped.SiteId);
+        }
         return string.Join(Environment.NewLine, checks);
     }
 

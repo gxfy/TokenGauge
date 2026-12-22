@@ -36,11 +36,12 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
 
     public bool ShowFocusedAdminPanel => FocusedSub2Site is { IsAdmin: true };
     public bool ShowFocusedUserPanel => FocusedSub2Site is { IsUser: true };
+    public bool ShowFocusedAccountPanel => FocusedSub2Site is { IsAdmin: true } or { IsScoped: true };
     public bool ShowFocusedUserSubscriptions => ShowFocusedUserPanel && FocusedUserSubscriptions.Count > 0;
     public bool ShowFocusedUserKeysFallback => ShowFocusedUserPanel && FocusedUserSubscriptions.Count == 0 && FocusedUserKeys.Count > 0;
     public bool ShowFocusedUserEmpty => ShowFocusedUserPanel && FocusedUserSubscriptions.Count == 0 && FocusedUserKeys.Count == 0;
     public string FocusedSitePageKey => FocusedSub2Site is { } s ? "sub2:" + s.SiteId : "dashboard";
-    public string FocusedSiteTitle => FocusedSub2Site is { } s ? $"{s.DisplayTitle} · {(s.IsAdmin ? "站点与额度跑道" : "个人用量与订阅")}" : "sub2api 实时概览";
+    public string FocusedSiteTitle => FocusedSub2Site is { } s ? $"{s.DisplayTitle} · {(s.IsScoped ? "账号额度" : s.IsAdmin ? "站点与额度跑道" : "个人用量与订阅")}" : "sub2api 实时概览";
 
     public int AddedMonitorCount => _controller.Sub2Sites.Count
         + _controller.NewApiSites.Count
@@ -74,7 +75,7 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
     public string ConnectedText => ConnectedCount.ToString();
     public string AttentionText => AttentionCount.ToString();
 
-    public string SelectedAccountsHint => FocusedSub2Site is not { IsAdmin: true } site
+    public string SelectedAccountsHint => !ShowFocusedAccountPanel || FocusedSub2Site is not { } site
         ? ""
         : site.SelectedCount == 0
             ? "在站点页面中勾选要关注的账号"
@@ -156,7 +157,8 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
         var sources = new List<DashboardSourceRow>();
         foreach (var site in _controller.Sub2Sites)
         {
-            var badge = site.NeedsRelogin ? "需重登" : site.IsLoggedIn ? site.RoleBadgeText : "未登录";
+            var badge = site.IsScoped ? (site.NeedsRelogin ? "需核对密钥" : site.IsLoggedIn ? site.RoleBadgeText : "未连接")
+                : site.NeedsRelogin ? "需重登" : site.IsLoggedIn ? site.RoleBadgeText : "未登录";
             var healthy = site.IsLoggedIn && !site.HasIssue;
             var statusBg = site.NeedsRelogin ? ThemeManager.Brush("DangerBadgeBackground") : StatusBadgeBg(healthy);
             var statusFg = site.NeedsRelogin ? ThemeManager.Brush("DangerBadgeForeground") : StatusBrush(healthy);
@@ -197,7 +199,7 @@ public sealed class DashboardViewModel : ObservableObject, IDisposable
         var accounts = new List<DashboardAccountRow>();
         var userSubs = new List<DashboardSub2SubRow>();
         var userKeys = new List<DashboardSub2KeyRow>();
-        if (focused is { IsAdmin: true })
+        if (focused is { IsAdmin: true } or { IsScoped: true })
         {
             foreach (var account in focused.SelectedAccounts.Take(5))
             {

@@ -180,12 +180,14 @@ public partial class TaskbarWindow : Window
         {
             stale = row.IsStale;
             frameKey = $"account:{row.SiteId}:{row.Id}";
-            var sitePrefix = _controller.HasMultipleAdminSub2Sites && !string.IsNullOrEmpty(row.SiteName) ? row.SiteName + " · " : "";
+            var sitePrefix = !row.IsScopedQuota && _controller.HasMultipleAdminSub2Sites && !string.IsNullOrEmpty(row.SiteName) ? row.SiteName + " · " : "";
             AccountName.Text = (_controller.IsDemo ? "示例 · " : "") + sitePrefix + row.DisplayName;
-            AccountMeta.Text = stale ? $"旧数据 · {row.CapacityText}" : $"{row.CapacityText} 并发";
-            percent = row.Usage?.FiveHour?.RemainingPercent;
+            AccountMeta.Text = row.IsScopedQuota ? $"7d 剩余 {row.SevenDayText}" : stale ? $"旧数据 · {row.CapacityText}" : $"{row.CapacityText} 并发";
+            percent = row.IsScopedQuota && row.Usage?.FiveHour is null
+                ? row.Usage?.SevenDay?.RemainingPercent : row.Usage?.FiveHour?.RemainingPercent;
             metric = percent is { } value ? $"{value:0}%" : "—";
-            QuotaLabel.Text = "5H 剩余";
+            QuotaLabel.Text = row.IsScopedQuota && row.Usage?.FiveHour is null ? "7D 剩余" : "5H 剩余";
+            if (row.IsScopedQuota && row.Usage?.FiveHour is null) AccountMeta.Text = "5h 剩余 —";
             showRing = true;
             showMetric = true;
             dotBrush = stale || !row.Available || row.Info.Status is "error" or "disabled" || row.IsLowQuota ? dangerBrush : accentBrush;

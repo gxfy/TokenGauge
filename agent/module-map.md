@@ -31,14 +31,14 @@ src/
   TokenGauge/
     App.xaml / App.xaml.cs             # 组合根、窗口与托盘生命周期
     Application/MonitorController.cs   # 多站点与动态监控列表编排、轮播调度与旧版迁移
-    Application/Sub2SiteMonitor.cs     # 单个 sub2api 站点的双角色只读监控、分页子视图与任务栏摘要
+    Application/Sub2SiteMonitor.cs     # 单个 sub2api 站点的只读监控、角色分页与受限密钥额度
     Application/NewApiSiteMonitor.cs   # 单个 New-API 站点的双角色只读监控、防重签到与任务栏摘要
     Application/CreditHub.cs / CreditMonitor.cs # 四家独立生命周期、计划与日账
     Application/UpdateController.cs    # 后台检查、自动/手动下载、原子落盘缓存管理与安装前复检
     Application/CreditRuntimeChecks.cs # 四家积分页面示例交互与渲染检查
     Application/RuntimeChecks.cs       # 示例模式运行检查
     Features/Accounts/                 # AccountRow、DashboardView、MainWindow（动态侧栏、显示设置与标题栏应用菜单）
-    Features/Sub2/                     # Sub2View（按管理员/普通用户自适应的通用 sub2api 只读页面）
+    Features/Sub2/                     # Sub2View（管理员和受限密钥复用账号列表）
     Features/NewApi/                   # NewApiView（按管理员/普通用户自适应的通用 New-API 页面、端点复制与签到栏）
     Features/Credits/                  # 四家共用 View、独立编辑草稿
     Features/Authentication/           # SiteLoginDialog（输入网址自动识别并自适应登录）、Sub2LoginDialog、NewApiLoginDialog、LoginWindow、NewApiLoginWindow、CreditLoginWindow

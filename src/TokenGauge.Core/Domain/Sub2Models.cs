@@ -64,11 +64,47 @@ public sealed record Sub2SiteSession(
     string Origin,
     string SiteName,
     string SiteVersion,
-    SessionTokens Tokens,
+    SessionTokens? Tokens,
     long UserId = 0,
     string Email = "",
     string Username = "",
-    Sub2Role Role = Sub2Role.Unknown);
+    Sub2Role Role = Sub2Role.Unknown,
+    string? ScopedAccessKey = null,
+    long? ScopedAccountId = null,
+    long[]? ScopedAccountIds = null);
+
+public static class Sub2ScopedTargets
+{
+    public const int MaxAccounts = 20;
+
+    public static bool TryParse(string? text, out long[] ids)
+    {
+        ids = [];
+        if (string.IsNullOrWhiteSpace(text)) return false;
+        var values = new HashSet<long>();
+        var ordered = new List<long>();
+        foreach (var part in text.Split([';', '；', '，', ','], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            if (!long.TryParse(part, NumberStyles.None, CultureInfo.InvariantCulture, out var id) || id <= 0) return false;
+            if (!values.Add(id)) continue;
+            if (ordered.Count == MaxAccounts) return false;
+            ordered.Add(id);
+        }
+        ids = ordered.ToArray();
+        return ids.Length > 0;
+    }
+
+    public static bool TryRestore(long[]? saved, long? legacy, out long[] ids)
+    {
+        ids = [];
+        var targets = saved ?? (legacy is { } id ? [id] : []);
+        if (targets.Length is 0 or > MaxAccounts || targets.Any(id => id <= 0) ||
+            targets.Distinct().Count() != targets.Length || (legacy is { } old && (targets.Length != 1 || targets[0] != old)))
+            return false;
+        ids = [.. targets];
+        return true;
+    }
+}
 
 public sealed record Sub2LoginResult(
     bool RequiresTwoFactor,

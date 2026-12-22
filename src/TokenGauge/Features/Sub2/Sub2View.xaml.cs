@@ -90,6 +90,13 @@ public partial class Sub2View : UserControl
     private async void Logout_Click(object sender, RoutedEventArgs e)
     {
         var owner = Window.GetWindow(this);
+        if (Site.IsScoped)
+        {
+            if (owner is not null && !GlassDialog.ShowConfirm(owner, "断开密钥连接",
+                "这会清除本机保存的密钥，站点上的密钥仍然有效。", "断开连接", danger: true)) return;
+            await Site.LogoutAsync();
+            return;
+        }
         if (owner is not null && !GlassDialog.ShowConfirm(owner, $"退出「{Site.DisplayTitle}」",
             $"确定退出「{Site.DisplayTitle}」的本机登录吗？已勾选的账号配置会保留，重新登录即可继续监控。",
             "退出登录", danger: true))

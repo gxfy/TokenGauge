@@ -2,6 +2,8 @@
 
 TokenGauge 支持 sub2api、New-API、TRAE、WorkBuddy、豆包和 MiniMax Code。仪表盘汇总已添加的监控，任务栏轮播与悬停分别配置。功能和待验证项见 [功能任务](../../todo.md)。
 
+sub2api 受限密钥直连无需附加服务。客户端只查询所填 ID；实际权限由站点的分组与操作授权决定。见[配置方法](../../docs/使用说明.md#用受限密钥查看-sub2api-账号额度)。
+
 桌面端从 GitHub Packages 查询和下载更新。发布步骤见 [开发说明](../../setup.md#发布更新包)。
 
 应用代码采用 [MIT 许可证](../../LICENSE)。以项目或作者名义开展商业活动须另行取得授权，见 [README](../../README.md#重要提醒)。

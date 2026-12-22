@@ -54,7 +54,10 @@ public sealed class Sub2SiteMonitor : ObservableObject, IDisposable
     private int _subsPage = 1, _subsTotalPages = 1, _subsTotal;
     private int _keysPage = 1, _keysTotalPages = 1, _keysTotal;
     private int _usagePage = 1, _usageTotalPages = 1, _usageTotal;
-    private bool _usersLoaded, _groupsLoaded, _subsLoaded, _keysLoaded, _mySubsLoaded, _usageLoaded, _publicInfoLoaded;
+    private bool _usersLoaded, _groupsLoaded, _subsLoaded, _keysLoaded, _mySubsLoaded, _usageLoaded;
+    private Sub2PublicSiteInfo? _publicInfo;
+    private string? _scopedAccessKey;
+    private DateTimeOffset _scopedRetryUntil;
 
     public string SiteId { get; }
     public Uri Origin => _client.SiteOrigin;
@@ -83,21 +86,30 @@ public sealed class Sub2SiteMonitor : ObservableObject, IDisposable
     public Sub2Role Role { get => _role; private set { if (Set(ref _role, value)) NotifyRoleChanged(); } }
     public bool IsAdmin => Role == Sub2Role.Admin;
     public bool IsUser => Role == Sub2Role.User;
-    public string RoleBadgeText => Role switch { Sub2Role.Admin => "管理员", Sub2Role.User => "普通用户", _ => "身份核对中" };
+    public bool IsScoped { get; }
+    public bool ShowAccountTabs => !IsScoped;
+    public IReadOnlyList<long> ScopedAccountIds { get; }
+    public string AccountSearchHint => IsScoped ? "按账号 ID 或本机简称搜索" : "按账号名称、本机简称、平台或分组筛选…";
+    public string RoleBadgeText => IsScoped ? "受限密钥" : Role switch { Sub2Role.Admin => "管理员", Sub2Role.User => "普通用户", _ => "身份核对中" };
+    public string DisplayModeText => IsScoped ? "受限密钥 · 5h / 7d" : IsAdmin ? "管理员 · 已选账号" : "普通用户 · 余额 / 订阅";
     public string Email => _email;
     public string Username => _username;
     public long UserId => _userId;
     public string AccountIdentityText => !string.IsNullOrWhiteSpace(_email) ? _email : !string.IsNullOrWhiteSpace(_username) ? _username : OriginHost;
 
-    public bool HasSession => IsDemo || _client.Tokens is not null;
-    public bool IsLoggedIn => IsDemo || (_client.Tokens is not null && !_authBlocked);
-    public bool NeedsRelogin => !IsDemo && _client.Tokens is not null && _authBlocked;
+    public bool HasSession => IsDemo || _client.Tokens is not null || _scopedAccessKey is not null;
+    public bool IsLoggedIn => HasSession && !_authBlocked;
+    public bool NeedsRelogin => !IsDemo && HasSession && _authBlocked;
     public bool ShowLoginAction => !HasSession;
     public bool ShowReloginAction => NeedsRelogin;
     public bool ShowLogoutAction => HasSession;
-    public bool CanLogout => !IsDemo && _client.Tokens is not null;
+    public bool CanLogout => !IsDemo && HasSession;
+    public bool ShowPasswordLoginAction => !IsScoped && ShowLoginAction;
+    public bool ShowPasswordReloginAction => !IsScoped && ShowReloginAction;
+    public string ScopedConnectText => HasSession ? "更换密钥" : "连接密钥";
+    public string DisconnectText => IsScoped ? "断开" : "退出";
     public string AuthStateKey => IsDemo ? "ready" : NeedsRelogin ? "issue" : IsLoggedIn ? "ready" : "idle";
-    public string ConnectionText => IsDemo ? $"示例 · {RoleBadgeText}" : NeedsRelogin ? "登录已失效" : IsLoggedIn ? $"已连接 · {OriginHost}" : "未登录";
+    public string ConnectionText => IsDemo ? $"示例 · {RoleBadgeText}" : NeedsRelogin ? (IsScoped ? "需核对密钥" : "登录已失效") : IsLoggedIn ? $"已连接 · {OriginHost}" : (IsScoped ? "未连接" : "未登录");
     public bool IsBusy { get => _isBusy; private set => Set(ref _isBusy, value); }
     public bool IsSubTabBusy { get => _isSubTabBusy; private set => Set(ref _isSubTabBusy, value); }
     public string Status { get => _status; private set => Set(ref _status, value); }
@@ -111,7 +123,8 @@ public sealed class Sub2SiteMonitor : ObservableObject, IDisposable
     public ObservableCollection<AccountRow> Accounts { get; } = [];
     public ObservableCollection<AccountRow> SelectedAccounts { get; } = [];
     public ICollectionView AccountsView { get; }
-    public string[] AccountFilters { get; } = ["全部账号", "已选账号", "容量非零", "正在轮播", "异常/限流"];
+    public string[] AccountFilters => IsScoped ? ["全部账号", "已选账号", "正在轮播", "异常/限流"] :
+        ["全部账号", "已选账号", "容量非零", "正在轮播", "异常/限流"];
     public ObservableCollection<string> PlatformFilters { get; } = ["全部平台"];
 
     public ObservableCollection<Sub2AdminUserItem> AdminUsers { get; } = [];
@@ -127,6 +140,7 @@ public sealed class Sub2SiteMonitor : ObservableObject, IDisposable
         get => _activeTab;
         set
         {
+            if (IsScoped) return;
             if (!IsAdmin && value is Sub2SubTab.Accounts or Sub2SubTab.Users or Sub2SubTab.Groups or Sub2SubTab.Subscriptions)
                 value = _subscriptionEnabled ? Sub2SubTab.MySubscriptions : Sub2SubTab.ApiKeys;
             if (!Set(ref _activeTab, value)) return;
@@ -187,12 +201,12 @@ public sealed class Sub2SiteMonitor : ObservableObject, IDisposable
     public int SelectedCount => Accounts.Count(a => a.Selected);
     public List<AccountRow> Eligible => Accounts.Where(a => a.Eligible)
         .OrderBy(a => Config.Accounts.FindIndex(s => s.Id == a.Id)).ToList();
-    public int RotatingCount => Config.ShowInTaskbar && IsAdmin ? Eligible.Count : 0;
+    public int RotatingCount => Config.ShowInTaskbar && IsLoggedIn && (IsAdmin || IsScoped) ? Eligible.Count : 0;
     public int AlertCount => IsAdmin
         ? Accounts.Count(a => a.Selected && a.IsLowQuota) + (int)(AdminStats?.ProblemAccounts ?? 0)
         : MySubscriptions.Count(s => s.IsAttentionNeeded) + ApiKeys.Count(k => k.IsAttentionNeeded);
 
-    public bool HasIssue => _authBlocked || _failures > 0 || (IsAdmin
+    public bool HasIssue => _authBlocked || _failures > 0 || (IsScoped && Accounts.Any(a => a.IsStale)) || (IsAdmin
         ? SelectedAccounts.Any(a => a.IsStale || !a.Available || a.Info.Status is "error" or "disabled" || a.IsLowQuota) || (AdminStats?.ProblemAccounts > 0)
         : MySubscriptions.Any(s => s.IsAttentionNeeded) || ApiKeys.Any(k => k.IsAttentionNeeded));
 
@@ -218,7 +232,7 @@ public sealed class Sub2SiteMonitor : ObservableObject, IDisposable
         ? $"异常 {s.ErrorAccounts} · 限流 {s.RateLimitAccounts} · 过载 {s.OverloadAccounts}"
         : "全部运行正常";
 
-    public string HeroSummary => IsAdmin
+    public string HeroSummary => IsScoped ? $"{Accounts.Count} 个账号 · 5h / 7d 额度" : IsAdmin
         ? $"{AccountIdentityText} · 全站账号 {AdminAccountHealthText} · 已选 {SelectedCount} 个 · 轮播 {RotatingCount} 个"
         : $"{AccountIdentityText} · 余额 {BalanceText} · 活跃订阅 {ActiveSubscriptionsCount} · 活跃密钥 {ActiveKeysText}";
 
@@ -277,10 +291,10 @@ public sealed class Sub2SiteMonitor : ObservableObject, IDisposable
     public Brush UserHoverBadgeBackground => ThemeManager.Brush(HasIssue || NeedsRelogin ? "DangerBadgeBackground" : IsLoggedIn ? "GreenBadgeBackground" : "NeutralBadgeBackground");
     public Brush UserHoverBadgeForeground => ThemeManager.Brush(HasIssue || NeedsRelogin ? "DangerBrush" : IsLoggedIn ? "SuccessBrush" : "MutedBrush");
 
-    public string DashboardTileValue => IsAdmin
+    public string DashboardTileValue => IsScoped ? $"{Accounts.Count} 个账号" : IsAdmin
         ? $"{SelectedCount} / {Accounts.Count}"
         : !_balanceDisabled && Profile?.Balance is { } bal ? Sub2Formatting.FormatUsd(bal) : $"{ActiveSubscriptionsCount} 订阅";
-    public string DashboardTileDetail => IsAdmin
+    public string DashboardTileDetail => IsScoped ? $"已选 {SelectedCount} · 轮播 {RotatingCount} · {Status}" : IsAdmin
         ? $"轮播 {RotatingCount} · 今日 {AdminTodayCostText} · {LastRefreshText}"
         : $"今日 {TodayCostText} ({TodayRequestsText}次) · 密钥 {ActiveKeysText} · 订阅 {ActiveSubscriptionsCount}";
 
@@ -302,6 +316,21 @@ public sealed class Sub2SiteMonitor : ObservableObject, IDisposable
             session = null;
 
         Config = config;
+        IsScoped = config.ScopedAccountIds is not null || config.ScopedAccountId is not null;
+        Sub2ScopedTargets.TryRestore(config.ScopedAccountIds, config.ScopedAccountId, out var scopedIds);
+        ScopedAccountIds = Array.AsReadOnly(scopedIds);
+        if (IsScoped)
+        {
+            if (session is null || !Sub2ScopedTargets.TryRestore(session.ScopedAccountIds, session.ScopedAccountId, out var savedIds) ||
+                !scopedIds.SequenceEqual(savedIds) || session.Tokens is not null ||
+                !SiteClient.IsScopedAccessKeyFormat(session.ScopedAccessKey)) session = null;
+            _scopedAccessKey = session?.ScopedAccessKey;
+            if (config.ScopedAccountIds is null)
+                config.Accounts = scopedIds.Select(id => new SelectedAccount { Id = id }).ToList();
+            config.ScopedAccountId = null;
+            config.ScopedAccountIds = scopedIds;
+        }
+        else if (session?.ScopedAccessKey is not null || session?.ScopedAccountId is not null || session?.ScopedAccountIds is not null) session = null;
         SiteId = config.Id;
         IsDemo = isDemo;
         _capacityInterval = capacityInterval;
@@ -314,7 +343,7 @@ public sealed class Sub2SiteMonitor : ObservableObject, IDisposable
         _email = session?.Email ?? "";
         _username = session?.Username ?? "";
         _userId = session?.UserId ?? 0;
-        _role = session?.Role ?? Sub2Role.Unknown;
+        _role = IsScoped ? Sub2Role.Unknown : session?.Role ?? Sub2Role.Unknown;
 
         _client = new SiteClient(new Uri(config.Origin), http);
         if (session is not null) _client.SetTokens(session.Tokens);
@@ -326,8 +355,12 @@ public sealed class Sub2SiteMonitor : ObservableObject, IDisposable
             Filter = item => item is AccountRow row && MatchesAccount(row)
         };
 
-        foreach (var selected in Config.Accounts)
-            AddAccountRow(new AccountInfo(selected.Id, $"账号 #{selected.Id}", "openai", "oauth", ""), selected);
+        if (IsScoped)
+            foreach (var id in ScopedAccountIds)
+                AddAccountRow(new AccountInfo(id, $"账号 #{id}", "", "", ""), Config.Accounts.Find(a => a.Id == id));
+        else
+            foreach (var selected in Config.Accounts)
+                AddAccountRow(new AccountInfo(selected.Id, $"账号 #{selected.Id}", "openai", "oauth", ""), selected);
         SyncSelectedAccounts();
         ApiEndpoints.Add(new Sub2ApiEndpoint("默认", Origin.ToString(), true));
 
@@ -335,7 +368,10 @@ public sealed class Sub2SiteMonitor : ObservableObject, IDisposable
     }
 
     public Sub2SiteSession? ExportSession() =>
-        _client.Tokens is { } tokens
+        IsScoped && _scopedAccessKey is { } key
+            ? new Sub2SiteSession(SiteId, Origin.ToString(), DisplayTitle, _siteVersion, null,
+                ScopedAccessKey: key, ScopedAccountIds: [.. ScopedAccountIds])
+            : _client.Tokens is { } tokens
             ? new Sub2SiteSession(SiteId, Origin.ToString(), DisplayTitle, _siteVersion, tokens, _userId, _email, _username, _role)
             : null;
 
@@ -352,7 +388,8 @@ public sealed class Sub2SiteMonitor : ObservableObject, IDisposable
         if (!string.IsNullOrWhiteSpace(info.Version)) SiteVersion = info.Version.Trim();
         _subscriptionEnabled = info.SubscriptionEnabled;
         _balanceDisabled = info.PaymentBalanceDisabled;
-        _publicInfoLoaded = true;
+        _publicInfo = info;
+        if (IsScoped) return;
         var endpoints = new List<Sub2ApiEndpoint> { new("默认", info.EffectiveApiBaseUrl, true) };
         if (info.CustomEndpoints is not null)
         {
@@ -370,7 +407,7 @@ public sealed class Sub2SiteMonitor : ObservableObject, IDisposable
 
     public async Task AcceptSessionAsync(SessionTokens tokens, Sub2UserProfile? knownProfile = null, Sub2PublicSiteInfo? publicInfo = null)
     {
-        if (_disposed || _changingSession) return;
+        if (_disposed || _changingSession || IsScoped) return;
         if (publicInfo is not null && !Sub2Discovery.IsSameOrigin(Origin, publicInfo.Origin))
             throw new ArgumentException("登录会话与当前站点不一致。", nameof(publicInfo));
 
@@ -381,7 +418,7 @@ public sealed class Sub2SiteMonitor : ObservableObject, IDisposable
             if (_disposed) return;
             _client.SetTokens(null);
             ClearAccountState();
-            _publicInfoLoaded = false;
+            _publicInfo = null;
             if (publicInfo is not null) ApplyPublicInfo(publicInfo);
             _client.SetTokens(tokens);
             if (knownProfile is not null) ApplyProfile(knownProfile);
@@ -394,6 +431,31 @@ public sealed class Sub2SiteMonitor : ObservableObject, IDisposable
         await RefreshCoreAsync(forceUsage: true);
     }
 
+    internal async Task AcceptScopedSessionAsync(Sub2PublicSiteInfo verifiedSite, string key, IReadOnlyDictionary<long, AccountUsage> usages)
+    {
+        if (_disposed || _changingSession || !IsScoped) return;
+        if (ScopedAccountIds.Count != usages.Count || ScopedAccountIds.Any(id => !usages.ContainsKey(id)) ||
+            !SiteClient.IsScopedAccessKeyFormat(key) ||
+            !Sub2Discovery.IsSameOrigin(Origin, verifiedSite.Origin))
+            throw new ArgumentException("密钥连接与当前监控不一致。", nameof(verifiedSite));
+        _changingSession = true;
+        try
+        {
+            await CancelRequestsAsync();
+            if (_disposed) return;
+            ClearAccountState();
+            ApplyPublicInfo(verifiedSite);
+            _scopedAccessKey = key;
+            foreach (var row in Accounts) row.SetUsage(usages[row.Id]);
+            CompleteScopedRefresh(Accounts.Count(row => row.Usage?.HasData == true));
+            _onSessionUpdated(this);
+            NotifyAuthChanged();
+            NotifyMetricsChanged();
+            _onStateChanged(this);
+        }
+        finally { _changingSession = false; }
+    }
+
     public async Task LogoutAsync()
     {
         if (_disposed || _changingSession) return;
@@ -402,11 +464,12 @@ public sealed class Sub2SiteMonitor : ObservableObject, IDisposable
         {
             await CancelRequestsAsync();
             if (_disposed) return;
-            if (_publicInfoLoaded) await _client.LogoutAsync(_sessionCts.Token);
+            if (!IsScoped && _publicInfo is not null) await _client.LogoutAsync(_sessionCts.Token);
             if (_disposed) return;
             _client.SetTokens(null);
+            _scopedAccessKey = null;
             ClearAccountState();
-            Status = "已退出本机登录。";
+            Status = IsScoped ? "已清除本机保存的密钥。" : "已退出本机登录。";
             _onSessionUpdated(this);
             NotifyAuthChanged();
             _onStateChanged(this);
@@ -419,12 +482,16 @@ public sealed class Sub2SiteMonitor : ObservableObject, IDisposable
         _authBlocked = false;
         _failures = 0;
         _nextUsage = _nextCapacity = DateTimeOffset.MinValue;
+        _scopedRetryUntil = DateTimeOffset.MinValue;
         Profile = null;
         UserStats = null;
         _userId = 0;
         _email = _username = "";
         SubTabError = "";
-        ClearAdminState();
+        if (IsScoped)
+            foreach (var row in Accounts) row.ClearUsage();
+        else
+            ClearAdminState();
         ApiKeys.Clear(); MySubscriptions.Clear(); MyUsageLogs.Clear();
         _keysPage = _keysTotalPages = _usagePage = _usageTotalPages = 1;
         _keysTotal = _usageTotal = 0;
@@ -450,7 +517,7 @@ public sealed class Sub2SiteMonitor : ObservableObject, IDisposable
     }
 
     public bool IsDueForBackgroundRefresh(DateTimeOffset now) =>
-        !_disposed && !_changingSession && !IsDemo && IsLoggedIn && _coreRefresh.IsCompleted && now >= _nextCapacity;
+        !_disposed && !_changingSession && !IsDemo && IsLoggedIn && _coreRefresh.IsCompleted && now >= _nextCapacity && now >= _scopedRetryUntil;
 
     public Task RefreshCoreAsync(bool forceUsage = false)
     {
@@ -461,6 +528,7 @@ public sealed class Sub2SiteMonitor : ObservableObject, IDisposable
             _onStateChanged(this);
             return Task.CompletedTask;
         }
+        if (IsScoped && DateTimeOffset.UtcNow < _scopedRetryUntil) return Task.CompletedTask;
         var dueUsage = forceUsage || DateTimeOffset.UtcNow >= _nextUsage;
         _coreRefresh = RunCoreRefreshAsync(dueUsage, _sessionCts.Token);
         return _coreRefresh;
@@ -468,7 +536,7 @@ public sealed class Sub2SiteMonitor : ObservableObject, IDisposable
 
     public Task RefreshActiveSubTabAsync(bool resetPage = false)
     {
-        if (_disposed || _changingSession || _sessionCts.IsCancellationRequested || !_publicInfoLoaded || Profile is null || !IsLoggedIn) return Task.CompletedTask;
+        if (_disposed || _changingSession || IsScoped || _sessionCts.IsCancellationRequested || _publicInfo is null || Profile is null || !IsLoggedIn) return Task.CompletedTask;
         if (ActiveTab == Sub2SubTab.Accounts) return RefreshCoreAsync(forceUsage: true);
         if (IsDemo) return Task.CompletedTask;
         if (resetPage) ResetCurrentSubTabPage();
@@ -483,7 +551,7 @@ public sealed class Sub2SiteMonitor : ObservableObject, IDisposable
 
     public Task EnsureActiveTabLoadedAsync()
     {
-        if (!IsLoggedIn || IsDemo) return Task.CompletedTask;
+        if (!IsLoggedIn || IsDemo || IsScoped) return Task.CompletedTask;
         var loaded = ActiveTab switch
         {
             Sub2SubTab.Accounts => true,
@@ -520,7 +588,7 @@ public sealed class Sub2SiteMonitor : ObservableObject, IDisposable
 
     public void RefreshCountdowns()
     {
-        foreach (var row in SelectedAccounts) row.RefreshCountdown();
+        foreach (var row in IsScoped ? Accounts : SelectedAccounts) row.RefreshCountdown();
     }
 
     public void RefreshPresentation()
@@ -542,11 +610,17 @@ public sealed class Sub2SiteMonitor : ObservableObject, IDisposable
         try
         {
             // 首次同步公开站点配置（获取最新名称、版本与 api_base_url / custom_endpoints）
-            if (!_publicInfoLoaded)
+            if (_publicInfo is null)
             {
                 var info = await Sub2Discovery.ProbeAsync(Origin, _testHttp, ct);
                 ct.ThrowIfCancellationRequested();
                 ApplyPublicInfo(info);
+            }
+
+            if (IsScoped)
+            {
+                await RefreshScopedAccountsAsync(ct);
+                return;
             }
 
             // 首次或周期性核对当前身份与角色
@@ -610,12 +684,18 @@ public sealed class Sub2SiteMonitor : ObservableObject, IDisposable
             if (ct.IsCancellationRequested) return;
             var error = ex as ApiException;
             var message = error?.Message ?? "网络连接失败，稍后自动重试。";
-            if (_publicInfoLoaded && error?.RequiresLogin == true)
+            if (_publicInfo is not null && IsScoped && error?.StatusCode is 401 or 403)
+            {
+                _authBlocked = true;
+                foreach (var row in Accounts) row.ClearUsage();
+                NotifyAuthChanged();
+            }
+            else if (_publicInfo is not null && error?.RequiresLogin == true)
             {
                 _authBlocked = true;
                 NotifyAuthChanged();
             }
-            else if (error?.StatusCode == 403 && _publicInfoLoaded && IsAdmin)
+            else if (error?.StatusCode == 403 && _publicInfo is not null && IsAdmin)
             {
                 // 若账号被降级为普通用户，重新探测 /auth/me 自动切换视图
                 try
@@ -628,12 +708,13 @@ public sealed class Sub2SiteMonitor : ObservableObject, IDisposable
                 catch (ApiException profileError) when (profileError.RequiresLogin) { _authBlocked = true; NotifyAuthChanged(); }
                 catch (Exception profileError) when (profileError is ApiException or HttpRequestException or TaskCanceledException) { }
             }
-            var delay = error?.RetryAfter ?? TimeSpan.FromSeconds(Math.Min(300, 5 * Math.Pow(2, Math.Min(++_failures, 6))));
+            var delay = error?.RetryAfter ?? NextFailureDelay();
             _nextCapacity = DateTimeOffset.UtcNow.Add(delay < TimeSpan.FromSeconds(5) ? TimeSpan.FromSeconds(5) : delay);
+            if (IsScoped && error?.StatusCode == 429) _scopedRetryUntil = _nextCapacity;
             foreach (var row in Accounts)
             {
                 row.UpdateInfo(row.Info, row.Available, false);
-                if (row.Selected) row.SetFailure(message);
+                if (row.Selected || IsScoped) row.SetFailure(message);
             }
             Status = message;
         }
@@ -645,6 +726,75 @@ public sealed class Sub2SiteMonitor : ObservableObject, IDisposable
             RefreshAccountFilter();
             _onStateChanged(this);
         }
+    }
+
+    private async Task RefreshScopedAccountsAsync(CancellationToken ct)
+    {
+        var withData = 0;
+        var denied = 0;
+        for (var i = 0; i < Accounts.Count; i++)
+        {
+            var row = Accounts[i];
+            try
+            {
+                var usage = await _client.GetScopedUsageAsync(_publicInfo!, row.Id, _scopedAccessKey!, ct);
+                ct.ThrowIfCancellationRequested();
+                row.SetUsage(usage);
+                if (usage.HasData) withData++;
+            }
+            catch (ApiException ex) when (ex.StatusCode is not (401 or 403 or 429))
+            {
+                ct.ThrowIfCancellationRequested();
+                if (ex.StatusCode == 404)
+                {
+                    row.ClearUsage();
+                    denied++;
+                }
+                row.SetFailure(ex.Message);
+            }
+            catch (ApiException ex) when (ex.StatusCode == 429)
+            {
+                ct.ThrowIfCancellationRequested();
+                DeferScopedRefresh(i, ex.Message, ex.RetryAfter ?? TimeSpan.FromSeconds(30), rateLimited: true);
+                return;
+            }
+            catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException)
+            {
+                ct.ThrowIfCancellationRequested();
+                var message = ex is OperationCanceledException ? "查询超时，稍后重试。" : "网络连接失败，稍后重试。";
+                DeferScopedRefresh(i, message, NextFailureDelay(), rateLimited: false);
+                return;
+            }
+        }
+        if (denied == Accounts.Count && denied > 0)
+        {
+            _authBlocked = true;
+            NotifyAuthChanged();
+            Status = "这些账号都不可查，请核对账号 ID 和密钥权限。";
+            return;
+        }
+        CompleteScopedRefresh(withData);
+    }
+
+    private TimeSpan NextFailureDelay() =>
+        TimeSpan.FromSeconds(Math.Min(300, 5 * Math.Pow(2, Math.Min(++_failures, 6))));
+
+    private void DeferScopedRefresh(int firstPendingRow, string message, TimeSpan delay, bool rateLimited)
+    {
+        _nextCapacity = DateTimeOffset.UtcNow.Add(delay < TimeSpan.FromSeconds(5) ? TimeSpan.FromSeconds(5) : delay);
+        if (rateLimited) _scopedRetryUntil = _nextCapacity;
+        for (var i = firstPendingRow; i < Accounts.Count; i++) Accounts[i].SetFailure(message);
+        Status = message;
+    }
+
+    private void CompleteScopedRefresh(int accountsWithData)
+    {
+        _failures = 0;
+        _scopedRetryUntil = DateTimeOffset.MinValue;
+        _nextCapacity = _nextUsage = DateTimeOffset.UtcNow.AddSeconds(_usageInterval());
+        Status = Accounts.Any(row => row.IsStale)
+            ? $"已读到 {accountsWithData} / {Accounts.Count} 个账号的额度，请查看各行状态。"
+            : accountsWithData > 0 ? $"更新于 {DateTime.Now:HH:mm:ss}" : "站点暂未返回 5h / 7d 额度。";
     }
 
     private async Task TryFetchAdminAndUserSummariesAsync(CancellationToken ct)
@@ -828,6 +978,7 @@ public sealed class Sub2SiteMonitor : ObservableObject, IDisposable
             SiteName = DisplayTitle,
             AccountListSourceOrder = _nextAccountSourceOrder++,
             PinnedInAccountList = preference is not null,
+            IsScopedQuota = IsScoped,
             Selected = preference is not null,
             Alias = preference?.Alias ?? ""
         };
@@ -874,7 +1025,7 @@ public sealed class Sub2SiteMonitor : ObservableObject, IDisposable
             "已选账号" => row.Selected,
             "容量非零" => row.Info.CurrentConcurrency > 0,
             "正在轮播" => Config.ShowInTaskbar && row.Eligible,
-            "异常/限流" => !row.Available || row.Info.Status is "error" or "disabled" or "rate_limited" or "overloaded" || row.IsLowQuota,
+            "异常/限流" => !row.Available || row.Info.Status is "error" or "disabled" or "rate_limited" or "overloaded" || row.IsLowQuota || (IsScoped && row.IsStale),
             _ => true
         };
         return textMatch && platformMatch && statusMatch;
@@ -931,6 +1082,7 @@ public sealed class Sub2SiteMonitor : ObservableObject, IDisposable
     {
         Changed(nameof(HasSession)); Changed(nameof(IsLoggedIn)); Changed(nameof(NeedsRelogin));
         Changed(nameof(ShowLoginAction)); Changed(nameof(ShowReloginAction)); Changed(nameof(ShowLogoutAction));
+        Changed(nameof(ShowPasswordLoginAction)); Changed(nameof(ShowPasswordReloginAction)); Changed(nameof(ScopedConnectText));
         Changed(nameof(CanLogout)); Changed(nameof(AuthStateKey)); Changed(nameof(ConnectionText));
         Changed(nameof(StatusDotBrush));
     }
@@ -938,6 +1090,7 @@ public sealed class Sub2SiteMonitor : ObservableObject, IDisposable
     private void NotifyRoleChanged()
     {
         Changed(nameof(IsAdmin)); Changed(nameof(IsUser)); Changed(nameof(RoleBadgeText));
+        Changed(nameof(DisplayModeText));
         Changed(nameof(WebPortalUrl)); Changed(nameof(HeroSummary));
     }
 

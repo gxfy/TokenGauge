@@ -266,7 +266,7 @@ public partial class MainWindow : Window
             if (row.Sub2SiteId is { } siteId && _controller.FindSub2Site(siteId) is { } site)
             {
                 row.Title = site.DisplayTitle;
-                row.Subtitle = site.IsAdmin ? "管理员 · 已选账号" : "普通用户 · 余额 / 订阅";
+                row.Subtitle = site.DisplayModeText;
                 row.StatusDotBrush = site.StatusDotBrush;
             }
             else if (row.NewApiSiteId is { } newApiId && _controller.FindNewApiSite(newApiId) is { } newApiSite)
@@ -344,7 +344,12 @@ public partial class MainWindow : Window
             }
             var login = new SiteLoginDialog(this);
             if (login.ShowDialog() != true) return;
-            if (login.DetectedKind == DetectedSiteKind.Sub2Api && login.VerifiedSub2Site is { } sub2Info && login.Sub2Tokens is { } tokens)
+            if (login.VerifiedSub2Site is { } scopedInfo && login.ScopedAccessKey is { } key && login.ScopedUsages is { } usages)
+            {
+                var added = await _controller.AddSub2ScopedSiteAsync(scopedInfo, key, usages);
+                await TrySwitchPageAsync("sub2:" + added.SiteId);
+            }
+            else if (login.DetectedKind == DetectedSiteKind.Sub2Api && login.VerifiedSub2Site is { } sub2Info && login.Sub2Tokens is { } tokens)
             {
                 var added = await _controller.AddSub2SiteAsync(sub2Info, tokens, login.Sub2Profile);
                 await TrySwitchPageAsync("sub2:" + added.SiteId);
@@ -365,6 +370,14 @@ public partial class MainWindow : Window
     private async Task ReloginSub2SiteAsync(Sub2SiteMonitor site)
     {
         if (_controller.IsDemo) return;
+        if (site.IsScoped)
+        {
+            var scopedLogin = new SiteLoginDialog(this, site.Origin, site.ScopedAccountIds);
+            if (scopedLogin.ShowDialog() == true && scopedLogin.VerifiedSub2Site is { } verified &&
+                scopedLogin.ScopedAccessKey is { } key && scopedLogin.ScopedUsages is { } usages)
+                await _controller.ReloginSub2ScopedSiteAsync(site.SiteId, verified, key, usages);
+            return;
+        }
         var login = new Sub2LoginDialog(this, site.Origin, site.DisplayTitle);
         if (login.ShowDialog() == true && login.Tokens is { } tokens)
             await _controller.ReloginSub2SiteAsync(site.SiteId, tokens, login.Profile, login.VerifiedSite);
@@ -663,7 +676,7 @@ public partial class MainWindow : Window
         foreach (var site in _controller.Sub2Sites)
         {
             DisplayMatrixRows.Add(new("sub2:" + site.SiteId, MonitorKind.Sub2, site.DisplayTitle,
-                site.IsAdmin ? "管理员 · 已选账号" : "普通用户 · 余额 / 订阅",
+                site.DisplayModeText,
                 site.StatusDotBrush, site.Config.ShowInTaskbar, site.Config.ShowOnHover, sub2SiteId: site.SiteId));
         }
         foreach (var site in _controller.NewApiSites)

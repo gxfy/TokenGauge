@@ -318,8 +318,9 @@
             </StackPanel>
 
             <!-- 管理员聚焦视图：4 指标健康条 + Top-5 已选账号 5H/7D 跑道 -->
-            <StackPanel Visibility="{Binding ShowFocusedAdminPanel, Converter={StaticResource BoolToVis}}">
-              <UniformGrid Columns="4" Margin="0,0,0,10">
+            <StackPanel Visibility="{Binding ShowFocusedAccountPanel, Converter={StaticResource BoolToVis}}">
+              <UniformGrid Columns="4" Margin="0,0,0,10"
+                           Visibility="{Binding ShowFocusedAdminPanel, Converter={StaticResource BoolToVis}}">
                 <Border Background="{DynamicResource SubtleBrush}" CornerRadius="10" Padding="10,8" Margin="0,0,6,0">
                   <StackPanel>
                     <TextBlock Text="账号健康" FontSize="10" Foreground="{DynamicResource MutedBrush}"/>

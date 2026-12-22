@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -13,6 +14,10 @@ public partial class SiteLoginDialog : Window
     private readonly string _newApiTargetSiteId = "newapi-" + Guid.NewGuid().ToString("N")[..10];
     private bool _busy;
     private bool _newApiTokenMode;
+    private bool _sub2ScopedMode;
+    private DateTimeOffset _scopedRetryUntil;
+    private readonly Uri? _scopedOrigin;
+    private readonly CancellationTokenSource _closed = new();
     private string? _pendingTempToken;
     private string? _pendingFlowToken;
     private SiteDetectionResult? _detected;
@@ -21,22 +26,38 @@ public partial class SiteLoginDialog : Window
     public Sub2PublicSiteInfo? VerifiedSub2Site { get; private set; }
     public SessionTokens? Sub2Tokens { get; private set; }
     public Sub2UserProfile? Sub2Profile { get; private set; }
+    internal string? ScopedAccessKey { get; private set; }
+    public IReadOnlyDictionary<long, AccountUsage>? ScopedUsages { get; private set; }
 
     public NewApiPublicSiteInfo? VerifiedNewApiSite { get; private set; }
     public NewApiSiteSession? NewApiSession { get; private set; }
     public NewApiUserProfile? NewApiProfile { get; private set; }
 
-    public SiteLoginDialog(Window? owner)
+    public SiteLoginDialog(Window? owner, Uri? scopedOrigin = null, IReadOnlyList<long>? scopedAccountIds = null)
     {
+        _scopedOrigin = scopedOrigin;
         InitializeComponent();
         Owner = owner;
-        Title = "添加 API 站点";
+        Title = scopedOrigin is null ? "添加 API 站点" : "连接 sub2api 受限密钥";
         SourceInitialized += (_, _) => ThemeManager.ApplyChrome(this);
-        Loaded += (_, _) => UrlBox.Focus();
+        if (scopedOrigin is null)
+            Loaded += (_, _) => UrlBox.Focus();
+        else
+        {
+            DialogHint.Text = "输入新密钥，继续查看这些账号的额度";
+            UrlBox.Text = scopedOrigin.GetLeftPart(UriPartial.Authority);
+            UrlBox.IsReadOnly = true;
+            ScopedAccountIdBox.Text = string.Join("；", (scopedAccountIds ?? []).Select(id => id.ToString(CultureInfo.InvariantCulture)));
+            ScopedAccountIdBox.IsReadOnly = true;
+            Loaded += async (_, _) => await DetectSiteAsync();
+        }
         Closed += (_, _) =>
         {
+            _closed.Cancel();
+            _closed.Dispose();
             PasswordBox.Password = "";
             AccessTokenBox.Password = "";
+            ScopedKeyBox.Password = "";
         };
     }
 
@@ -52,6 +73,10 @@ public partial class SiteLoginDialog : Window
         _pendingTempToken = null;
         _pendingFlowToken = null;
         _newApiTokenMode = false;
+        _sub2ScopedMode = false;
+        _scopedRetryUntil = DateTimeOffset.MinValue;
+        ScopedKeyBox.Password = "";
+        if (_scopedOrigin is null) ScopedAccountIdBox.Text = "";
         VerifiedCard.Visibility = Visibility.Collapsed;
         LoginSection.Visibility = Visibility.Collapsed;
         NewApiModeSwitcher.Visibility = Visibility.Collapsed;
@@ -85,15 +110,27 @@ public partial class SiteLoginDialog : Window
     private void SwitchToPasswordMode_Click(object sender, RoutedEventArgs e)
     {
         _newApiTokenMode = false;
+        _sub2ScopedMode = false;
+        ScopedKeyBox.Password = "";
         ApplyDetectedLayout();
         if (_detected?.NewApiSite is { RecommendsWebLogin: false }) AccountBox.Focus();
     }
 
     private void SwitchToTokenMode_Click(object sender, RoutedEventArgs e)
     {
-        _newApiTokenMode = true;
+        _sub2ScopedMode = _detected?.Kind == DetectedSiteKind.Sub2Api;
+        _newApiTokenMode = !_sub2ScopedMode;
+        if (_sub2ScopedMode)
+        {
+            _pendingTempToken = null;
+            TotpPanel.Visibility = Visibility.Collapsed;
+            TotpBox.Text = "";
+            PasswordBox.Password = "";
+            ShowFeedback("请填写站点管理员提供的受限密钥和账号 ID。", isError: false);
+        }
         ApplyDetectedLayout();
-        AccessTokenBox.Focus();
+        if (_sub2ScopedMode) ScopedKeyBox.Focus();
+        else AccessTokenBox.Focus();
     }
 
     private async Task DetectSiteAsync()
@@ -107,9 +144,14 @@ public partial class SiteLoginDialog : Window
         }
 
         SetBusy(true, "正在自动识别站点类型…");
+        var ct = _closed.Token;
         try
         {
-            var result = await SiteAutoDiscovery.DetectAsync(origin);
+            var result = await SiteAutoDiscovery.DetectAsync(origin, ct: ct);
+            ct.ThrowIfCancellationRequested();
+            if (_scopedOrigin is not null && (result.Kind != DetectedSiteKind.Sub2Api ||
+                !Sub2Discovery.IsSameOrigin(_scopedOrigin, result.Sub2Site?.Origin)))
+                throw new ApiException("未能重新验证原 sub2api 站点。");
             _detected = result;
             _pendingTempToken = null;
             _pendingFlowToken = null;
@@ -132,23 +174,17 @@ public partial class SiteLoginDialog : Window
                 else VerifiedVersionPill.Visibility = Visibility.Collapsed;
                 VerifiedCard.Visibility = Visibility.Visible;
 
-                if (sub2.BackendModeEnabled)
-                {
-                    LoginSection.Visibility = Visibility.Collapsed;
-                    WebLoginButton.Visibility = Visibility.Collapsed;
-                    SubmitButton.IsEnabled = false;
-                    ShowFeedback("该站点启用了后端模式（backend_mode），禁止普通账号登录。", isError: true);
-                    return;
-                }
-
+                _sub2ScopedMode = _scopedOrigin is not null || sub2.BackendModeEnabled;
                 LoginSection.Visibility = Visibility.Visible;
                 WebLoginButton.Visibility = Visibility.Visible;
                 ApplyDetectedLayout();
-                if (sub2.RequiresCaptcha)
+                if (_sub2ScopedMode)
+                    ShowFeedback("请填写站点管理员提供的受限密钥和账号 ID。", isError: false);
+                else if (sub2.RequiresCaptcha)
                     ShowFeedback("已识别为 sub2api 站点，该站开启了人机验证，请使用安全网页登录。", isError: false);
                 else
                 {
-                    ShowFeedback("已识别为 sub2api 站点，请输入邮箱与密码，或改用安全网页登录。", isError: false);
+                    ShowFeedback("已识别为 sub2api 站点。可登录账号，也可用受限密钥查看指定账号的额度。", isError: false);
                     AccountBox.Focus();
                 }
             }
@@ -178,6 +214,7 @@ public partial class SiteLoginDialog : Window
                 }
             }
         }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
         catch (ApiException ex)
         {
             ResetDetection();
@@ -188,7 +225,14 @@ public partial class SiteLoginDialog : Window
             ResetDetection();
             ShowFeedback("识别站点失败，请检查网址与网络连接。", isError: true);
         }
-        finally { SetBusy(false); }
+        finally
+        {
+            if (!ct.IsCancellationRequested)
+            {
+                SetBusy(false);
+                if (_sub2ScopedMode) ScopedKeyBox.Focus();
+            }
+        }
     }
 
     private void ApplyDetectedLayout()
@@ -197,9 +241,22 @@ public partial class SiteLoginDialog : Window
 
         if (_detected.Kind == DetectedSiteKind.Sub2Api && _detected.Sub2Site is { } sub2)
         {
-            NewApiModeSwitcher.Visibility = Visibility.Collapsed;
+            NewApiModeSwitcher.Visibility = _scopedOrigin is null ? Visibility.Visible : Visibility.Collapsed;
+            PasswordModeTab.Style = (Style)FindResource(_sub2ScopedMode ? "GhostButton" : "PrimaryButton");
+            TokenModeTab.Style = (Style)FindResource(_sub2ScopedMode ? "PrimaryButton" : "GhostButton");
+            TokenModeTab.Content = "受限密钥";
             TokenLoginPanel.Visibility = Visibility.Collapsed;
-            Step2Label.Text = "2. 登录账号（仅只读监控，不保存密码）";
+            ScopedLoginPanel.Visibility = _sub2ScopedMode ? Visibility.Visible : Visibility.Collapsed;
+            Step2Label.Text = _scopedOrigin is null ? "2. 选择连接方式" : "2. 输入新的受限密钥";
+            WebLoginButton.Visibility = _sub2ScopedMode ? Visibility.Collapsed : Visibility.Visible;
+            if (_sub2ScopedMode)
+            {
+                WebLoginNotice.Visibility = Visibility.Collapsed;
+                PasswordLoginPanel.Visibility = Visibility.Collapsed;
+                SubmitButton.Visibility = Visibility.Visible;
+                SubmitButton.Content = _scopedOrigin is null ? "连接并添加" : "连接";
+                return;
+            }
             AccountLabel.Text = "邮箱";
             InputHint.SetPlaceholder(AccountBox, "输入登录邮箱");
 
@@ -227,7 +284,9 @@ public partial class SiteLoginDialog : Window
 
         if (_detected.Kind == DetectedSiteKind.NewApi && _detected.NewApiSite is { } newApi)
         {
+            ScopedLoginPanel.Visibility = Visibility.Collapsed;
             NewApiModeSwitcher.Visibility = Visibility.Visible;
+            TokenModeTab.Content = "访问令牌";
             Step2Label.Text = "2. 选择连接方式（绝不保存密码）";
             PasswordModeTab.Style = (Style)FindResource(_newApiTokenMode ? "GhostButton" : "PrimaryButton");
             TokenModeTab.Style = (Style)FindResource(_newApiTokenMode ? "PrimaryButton" : "GhostButton");
@@ -280,17 +339,77 @@ public partial class SiteLoginDialog : Window
     {
         if (_busy || _detected is null) return;
         if (_detected.Kind == DetectedSiteKind.Sub2Api)
-            await SubmitSub2DirectAsync();
+        {
+            if (_sub2ScopedMode) await SubmitSub2ScopedAsync();
+            else await SubmitSub2DirectAsync();
+        }
         else if (_newApiTokenMode)
             await SubmitNewApiTokenAsync();
         else
             await SubmitNewApiPasswordAsync();
     }
 
+    private async Task SubmitSub2ScopedAsync()
+    {
+        if (_detected?.Sub2Site is not { } site) return;
+        if (DateTimeOffset.UtcNow < _scopedRetryUntil)
+        {
+            ShowFeedback("站点限制了查询频率，请稍后再试。", isError: true);
+            return;
+        }
+        var key = ScopedKeyBox.Password.Trim();
+        if (!SiteClient.IsScopedAccessKeyFormat(key))
+        {
+            ShowFeedback("请输入以 adm_sc_ 开头的管理员访问密钥。", isError: true);
+            return;
+        }
+        if (!Sub2ScopedTargets.TryParse(ScopedAccountIdBox.Text, out var ids))
+        {
+            ShowFeedback($"请输入 1 到 {Sub2ScopedTargets.MaxAccounts} 个数字账号 ID，用逗号或分号隔开。", isError: true);
+            return;
+        }
+        SetBusy(true, "正在读取指定账号的额度…");
+        var ct = _closed.Token;
+        long currentId = 0;
+        try
+        {
+            using var client = new SiteClient(site.Origin);
+            var usages = new Dictionary<long, AccountUsage>(ids.Length);
+            foreach (var id in ids)
+            {
+                currentId = id;
+                var usage = await client.GetScopedUsageAsync(site, id, key, ct);
+                ct.ThrowIfCancellationRequested();
+                usages.Add(id, usage);
+            }
+            DetectedKind = DetectedSiteKind.Sub2Api;
+            VerifiedSub2Site = site;
+            ScopedAccessKey = key;
+            ScopedUsages = usages;
+            DialogResult = true;
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
+        catch (ApiException ex)
+        {
+            if (!ct.IsCancellationRequested)
+            {
+                if (ex.StatusCode == 429)
+                {
+                    var delay = ex.RetryAfter ?? TimeSpan.FromSeconds(30);
+                    _scopedRetryUntil = DateTimeOffset.UtcNow.Add(delay < TimeSpan.FromSeconds(5) ? TimeSpan.FromSeconds(5) : delay);
+                }
+                ShowFeedback(ex.StatusCode is 401 or 403 or 429 ? ex.Message : $"账号 #{currentId}：{ex.Message}", isError: true);
+            }
+        }
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException)
+        { if (!ct.IsCancellationRequested) ShowFeedback("连接超时或网络不可用，请稍后重试。", isError: true); }
+        finally { if (!ct.IsCancellationRequested) SetBusy(false); }
+    }
+
     private async Task SubmitSub2DirectAsync()
     {
         var site = _detected?.Sub2Site;
-        if (site is null) return;
+        if (site is null || site.BackendModeEnabled || _scopedOrigin is not null) return;
 
         using var client = new SiteClient(site.Origin);
         if (!string.IsNullOrEmpty(_pendingTempToken))
@@ -443,7 +562,7 @@ public partial class SiteLoginDialog : Window
 
     private async void WebLogin_Click(object sender, RoutedEventArgs e)
     {
-        if (_busy || _detected is null) return;
+        if (_busy || _detected is null || _sub2ScopedMode) return;
 
         if (_detected.Kind == DetectedSiteKind.Sub2Api && _detected.Sub2Site is { } sub2)
         {
@@ -508,11 +627,13 @@ public partial class SiteLoginDialog : Window
         TotpBox.IsEnabled = !busy;
         AccessTokenBox.IsEnabled = !busy;
         UserIdBox.IsEnabled = !busy;
-        PasswordModeTab.IsEnabled = !busy;
+        ScopedKeyBox.IsEnabled = !busy;
+        ScopedAccountIdBox.IsEnabled = !busy;
+        PasswordModeTab.IsEnabled = !busy && _detected?.Sub2Site?.BackendModeEnabled != true;
         TokenModeTab.IsEnabled = !busy;
         WebLoginButton.IsEnabled = !busy;
         SubmitButton.IsEnabled = !busy && _detected is not null &&
-            !(_detected.Kind == DetectedSiteKind.Sub2Api && _detected.Sub2Site?.BackendModeEnabled == true);
+            (_sub2ScopedMode || _detected.Sub2Site?.BackendModeEnabled != true);
         if (message is not null) ShowFeedback(message, isError: false);
     }
 

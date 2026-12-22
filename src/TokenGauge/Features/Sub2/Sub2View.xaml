@@ -164,6 +164,7 @@
         <!-- 右侧操作按钮簇 -->
         <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
           <Button Content="前往网页端 ↗" Click="OpenPortal_Click" Style="{StaticResource GhostButton}"
+                  Visibility="{Binding ShowAccountTabs, Converter={StaticResource BoolToVis}}"
                   Margin="0,0,4,0" ToolTip="{Binding WebPortalUrl}"/>
           <Button Click="RefreshAll_Click" Margin="0,0,6,0">
             <Button.Style>
@@ -180,10 +181,12 @@
             </Button.Style>
           </Button>
           <Button Content="登录" Click="Relogin_Click" Style="{StaticResource PrimaryButton}" Margin="0,0,4,0"
-                  Visibility="{Binding ShowLoginAction, Converter={StaticResource BoolToVis}}"/>
+                  Visibility="{Binding ShowPasswordLoginAction, Converter={StaticResource BoolToVis}}"/>
           <Button Content="重新登录" Click="Relogin_Click" Style="{StaticResource PrimaryButton}" Margin="0,0,4,0"
-                  Visibility="{Binding ShowReloginAction, Converter={StaticResource BoolToVis}}"/>
-          <Button Content="退出" Click="Logout_Click" Style="{StaticResource DangerGhostButton}"
+                  Visibility="{Binding ShowPasswordReloginAction, Converter={StaticResource BoolToVis}}"/>
+          <Button Content="{Binding ScopedConnectText}" Click="Relogin_Click" Style="{StaticResource PrimaryButton}" Margin="0,0,4,0"
+                  Visibility="{Binding IsScoped, Converter={StaticResource BoolToVis}}"/>
+          <Button Content="{Binding DisconnectText}" Click="Logout_Click" Style="{StaticResource DangerGhostButton}"
                   IsEnabled="{Binding CanLogout}" Padding="10,6" Margin="0,0,2,0"
                   Visibility="{Binding ShowLogoutAction, Converter={StaticResource BoolToVis}}"/>
           <Button Content="移除" Click="Remove_Click" Style="{StaticResource DangerGhostButton}"
@@ -194,6 +197,7 @@
 
     <!-- 2. 角色自适应二级分段导航栏 -->
     <Border Grid.Row="1" Background="{DynamicResource SurfaceBrush}"
+            Visibility="{Binding ShowAccountTabs, Converter={StaticResource BoolToVis}}"
             BorderBrush="{DynamicResource GlassBorderBrush}" BorderThickness="1"
             CornerRadius="12" Padding="6,5" Margin="0,0,0,10">
       <Grid>
@@ -238,7 +242,7 @@
 
     <!-- 3. 七个只读子视图 -->
     <Grid Grid.Row="3">
-      <!-- ==================== A. 管理员：账号管理（全平台 + 双环） ==================== -->
+      <!-- ==================== A. 账号管理与受限额度（共用账号行） ==================== -->
       <Grid Visibility="{Binding IsAccountsTab, Converter={StaticResource BoolToVis}}">
         <Grid.RowDefinitions>
           <RowDefinition Height="Auto"/>
@@ -247,7 +251,7 @@
         </Grid.RowDefinitions>
 
         <!-- 4 格全站健康 KPI -->
-        <UniformGrid Grid.Row="0" Columns="4" Margin="0,0,0,10">
+        <UniformGrid Grid.Row="0" Columns="4" Margin="0,0,0,10" Visibility="{Binding IsAdmin, Converter={StaticResource BoolToVis}}">
           <Border Style="{StaticResource MiniMetricCard}" Margin="0,0,8,0">
             <StackPanel>
               <TextBlock Text="正常 / 总账号" Style="{StaticResource KpiLabel}"/>
@@ -282,18 +286,19 @@
         <Grid Grid.Row="1" Margin="0,0,0,10">
           <Grid.ColumnDefinitions>
             <ColumnDefinition Width="*"/>
-            <ColumnDefinition Width="124"/>
-            <ColumnDefinition Width="124"/>
+            <ColumnDefinition Width="Auto"/>
+            <ColumnDefinition Width="Auto"/>
           </Grid.ColumnDefinitions>
           <TextBox x:Name="AccountSearchBox" Margin="0,0,8,0"
                    Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}"
                    FontSize="12.5" Padding="8,0,12,0"
                    local:InputHint.LeadingIcon="M 10,6 A 4,4 0 1 1 2,6 A 4,4 0 1 1 10,6 M 9.2,9.2 L 13.5,13.5"
-                   local:InputHint.Placeholder="按账号名称、本机简称、平台或分组筛选…"
-                   AutomationProperties.Name="搜索账号、简称、平台或分组"/>
-          <ComboBox Grid.Column="1" ItemsSource="{Binding PlatformFilters}" SelectedItem="{Binding PlatformFilter}"
+                   local:InputHint.Placeholder="{Binding AccountSearchHint}"
+                   AutomationProperties.Name="{Binding AccountSearchHint}"/>
+          <ComboBox Grid.Column="1" Width="116" ItemsSource="{Binding PlatformFilters}" SelectedItem="{Binding PlatformFilter}"
+                    Visibility="{Binding IsAdmin, Converter={StaticResource BoolToVis}}"
                     AutomationProperties.Name="按平台筛选" Margin="0,0,8,0"/>
-          <ComboBox Grid.Column="2" ItemsSource="{Binding AccountFilters}" SelectedItem="{Binding Filter}"
+          <ComboBox Grid.Column="2" Width="124" ItemsSource="{Binding AccountFilters}" SelectedItem="{Binding Filter}"
                     AutomationProperties.Name="按状态筛选"/>
         </Grid>
 
@@ -344,6 +349,7 @@
                         <TextBlock Text="{Binding Name}" FontSize="14" FontWeight="Bold"
                                    TextTrimming="CharacterEllipsis" VerticalAlignment="Center" ToolTip="{Binding Name}"/>
                         <Border Grid.Column="1" HorizontalAlignment="Right" Background="{DynamicResource SubtleBrush}"
+                                Visibility="{Binding ShowAccountMetadata, Converter={StaticResource BoolToVis}}"
                                 CornerRadius="6" Padding="6,2" Margin="8,0,0,0" VerticalAlignment="Center" MaxWidth="168">
                           <TextBlock FontSize="10" Foreground="{DynamicResource MutedBrush}" TextTrimming="CharacterEllipsis" ToolTip="{Binding StateDetail}">
                             <Run Text="{Binding TypeText, Mode=OneWay}"/><Run Text=" · "/><Run Text="{Binding Groups, Mode=OneWay}"/>
@@ -418,6 +424,7 @@
                     </StackPanel>
 
                     <Border Grid.Column="3" Background="{DynamicResource SubtleBrush}" CornerRadius="10"
+                            Visibility="{Binding ShowAccountMetadata, Converter={StaticResource BoolToVis}}"
                             Padding="6,7" Margin="0,0,8,0" VerticalAlignment="Center">
                       <StackPanel>
                         <TextBlock Text="{Binding CapacityText}" FontSize="15" FontWeight="Bold"

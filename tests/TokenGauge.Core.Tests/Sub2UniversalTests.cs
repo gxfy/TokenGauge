@@ -233,6 +233,99 @@ public class Sub2UniversalTests
         Assert.Equal("低延迟", custom.Description);
     }
 
+    [Fact]
+    public void ScopedIdsAcceptFourSeparatorsAndKeepFirstOccurrenceOrder()
+    {
+        Assert.True(Sub2ScopedTargets.TryParse(" 42; 43；44，45, 42 ", out var ids));
+        Assert.Equal([42L, 43L, 44L, 45L], ids);
+        Assert.True(Sub2ScopedTargets.TryParse("42", out var single));
+        Assert.Equal([42L], single);
+    }
+
+    [Theory]
+    [InlineData("1，0")]
+    [InlineData("1;-2")]
+    [InlineData("账号 #42")]
+    [InlineData("1;9223372036854775808")]
+    [InlineData("；，;")]
+    [InlineData("1;2;3;4;5;6;7;8;9;10;11;12;13;14;15;16;17;18;19;20;21")]
+    public void ScopedIdsRejectInvalidInputAsAWhole(string input)
+    {
+        Assert.False(Sub2ScopedTargets.TryParse(input, out var ids));
+        Assert.Empty(ids);
+    }
+
+    [Fact]
+    public async Task ScopedUsageUsesOnlyVerifiedOriginAndFixedReadRoute()
+    {
+        var origin = new Uri("https://panel.example.invalid:8443");
+        const string key = "adm_sc_fictional_example";
+        var requests = new List<string>();
+        var handler = new StubHttpHandler(req =>
+        {
+            Assert.Null(req.Headers.Authorization);
+            Assert.False(req.Headers.Contains("Cookie"));
+            Assert.Equal(HttpMethod.Get, req.Method);
+            requests.Add(req.RequestUri!.PathAndQuery);
+            if (req.RequestUri.AbsolutePath == "/api/v1/settings/public")
+            {
+                Assert.False(req.Headers.Contains("x-api-key"));
+                return JsonResponse("""{"code":0,"data":{"site_name":"Example","version":"0.2.20","registration_enabled":false,"totp_enabled":false,"subscription_enabled":false}}""");
+            }
+            if (req.RequestUri.AbsolutePath == "/health")
+            {
+                Assert.False(req.Headers.Contains("x-api-key"));
+                return JsonResponse("""{"status":"ok"}""");
+            }
+            Assert.Equal("panel.example.invalid", req.RequestUri.Host);
+            Assert.Equal(8443, req.RequestUri.Port);
+            Assert.Equal(key, Assert.Single(req.Headers.GetValues("x-api-key")));
+            return JsonResponse("""{"code":0,"data":{"five_hour":{"utilization":35.5,"resets_at":"2026-11-01T12:00:00Z"},"seven_day":{"utilization":-1},"error":"","unrelated":"ignored"}}""");
+        });
+        using var probeHttp = new HttpClient(handler, disposeHandler: false);
+        var site = await Sub2Discovery.ProbeAsync(origin, probeHttp);
+        using var client = new SiteClient(origin, new HttpClient(handler));
+
+        await Assert.ThrowsAsync<ApiException>(() =>
+            client.GetScopedUsageAsync(site with { Origin = new Uri("https://panel.example.invalid") }, 42, key));
+        await Assert.ThrowsAsync<ApiException>(() =>
+            client.GetScopedUsageAsync(site, 42, "legacy-fixture"));
+        var usage = await client.GetScopedUsageAsync(site, 42, key);
+
+        Assert.Equal(64.5, usage.FiveHour?.RemainingPercent);
+        Assert.Equal(DateTimeOffset.Parse("2026-11-01T12:00:00Z"), usage.FiveHour?.ResetsAt);
+        Assert.Null(usage.SevenDay);
+        Assert.Null(client.Tokens);
+        Assert.Equal(["/api/v1/settings/public", "/health", "/api/v1/admin/accounts/42/usage"], requests);
+    }
+
+    [Theory]
+    [InlineData(302)]
+    [InlineData(401)]
+    [InlineData(403)]
+    [InlineData(404)]
+    [InlineData(429)]
+    public async Task ScopedUsageDoesNotFollowRedirectsOrFallBack(int status)
+    {
+        var count = 0;
+        var handler = new StubHttpHandler(_ =>
+        {
+            count++;
+            var result = new HttpResponseMessage((HttpStatusCode)status);
+            result.Headers.Location = new Uri("https://other.example.invalid");
+            if (status == 429) result.Headers.RetryAfter = new(TimeSpan.FromSeconds(40));
+            return result;
+        });
+        var origin = new Uri("https://panel.example.invalid");
+        var info = new Sub2PublicSiteInfo(origin, "", "", "", "", false, true, false, false, false, false, false, false, false);
+        using var client = new SiteClient(origin, new HttpClient(handler));
+
+        var ex = await Assert.ThrowsAsync<ApiException>(() => client.GetScopedUsageAsync(info, 57, "adm_sc_fictional_example"));
+        Assert.Equal(status, ex.StatusCode);
+        if (status == 429) Assert.Equal(TimeSpan.FromSeconds(40), ex.RetryAfter);
+        Assert.Equal(1, count);
+    }
+
     private static HttpResponseMessage JsonResponse(string json) =>
         new(HttpStatusCode.OK) { Content = new StringContent(json, Encoding.UTF8, "application/json") };
 

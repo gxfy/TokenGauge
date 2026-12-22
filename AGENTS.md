@@ -66,6 +66,7 @@
 - sub2api 站点在发送任何账号密码或令牌前，必须先通过公开只读端点（`/api/v1/settings/public` 与 `/health` 或 `/setup/status`）校验目标确实为标准 sub2api 部署；New-API 站点在发送任何凭据前，必须先通过 `GET /api/status` 校验目标确实为标准 `QuantumNous/new-api` 部署。远端仅允许 HTTPS（仅本机 `localhost`/`127.0.0.1`/`[::1]` 允许 HTTP 调试），每个站点凭据严格锁定于其已验证来源；New-API 每日签到必须先只读核对并发送前落盘 DPAPI 日账，站点启用 Turnstile 人机验证时绝不绕过，明确引导前往网页端。其余服务继续只向固定的 TRAE 的 `api.trae.com.cn` / `api.trae.cn`、WorkBuddy 的 `www.codebuddy.cn` / `codebuddy.cn` / `www.workbuddy.cn` / `workbuddy.cn`、豆包的 `www.doubao.com` 及 MiniMax Code 的 `account.minimax.cn` / `agent.minimaxi.com` / `agent.minimax.cn` / `www.minimaxi.com` HTTPS 来源发送各自凭据；不关闭证书校验，不把 Authorization 或 Cookie 跟随重定向发送到其他来源。
 - 应用在线更新使用 GitHub Packages 的固定 HTTPS 包地址。匿名读取时不发送用户凭据或 Cookie，证书校验保持开启。安装包下载完成和启动前均校验 SHA-256。
 - 站点管理员会话与被监控账号的 OpenAI 凭据严格区分。不得索取、持久化或记录 OpenAI 凭据；账号与余额响应只提取显示字段。
+- sub2api 受限密钥直连只查询已配置账号的额度接口，按监控、站点与账号 ID 列表绑定密钥。站点负责校验授权范围；不拉取列表，不回退到账号登录。该模式的额度轮播不依赖并发。
 - 生产会话使用 Windows DPAPI 当前用户范围保护；令牌、Cookie、密码、完整响应不得进入文档、日志、截图样本、测试或仓库。
 - 剩余额度是 `100 - utilization`；缺失、非法和查询失败不能显示成 `100%`。旧数据必须带状态和最后成功时间。
 - sub2api 与 New-API 均支持多站点与按角色自适应展示：sub2api 管理员展示账号管理（全平台账号，支持 5h/7d 的账号继续保留双环与轮播）、用户管理、分组管理、订阅管理及个人 API 密钥 / 我的订阅 / 使用记录，普通用户仅展示个人三项；New-API 管理员展示渠道管理（不读取渠道密钥）、用户管理、数据与分组、全站日志及个人 API 令牌 / 我的订阅 / 使用日志，普通用户仅展示个人三项。两者的 API 密钥/令牌默认掩码展示并附带站点 API 端点一键复制，仅在点击复制 Key 时写入剪贴板，不写日志也不落盘。

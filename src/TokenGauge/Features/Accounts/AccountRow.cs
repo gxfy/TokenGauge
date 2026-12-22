@@ -10,10 +10,13 @@ public sealed class AccountRow(AccountInfo info) : INotifyPropertyChanged
     public AccountInfo Info { get; private set; } = info;
     public bool Available { get; private set; } = true;
     public bool CapacityFresh { get; private set; }
-    public bool Eligible => RotationPolicy.IsEligible(Selected, Info, Available, CapacityFresh);
-    public string CapacityText => $"{Info.CurrentConcurrency?.ToString() ?? "—"} / {Info.Concurrency?.ToString() ?? "—"}";
+    public bool Eligible => IsScopedQuota ? Selected && Usage?.HasData == true && !IsStale :
+        RotationPolicy.IsEligible(Selected, Info, Available, CapacityFresh);
+    public string CapacityText => IsScopedQuota ? "" : $"{Info.CurrentConcurrency?.ToString() ?? "—"} / {Info.Concurrency?.ToString() ?? "—"}";
     public string SiteId { get; init; } = "";
     public string SiteName { get; set; } = "";
+    public bool IsScopedQuota { get; init; }
+    public bool ShowAccountMetadata => !IsScopedQuota;
     internal int AccountListSourceOrder { get; init; } = int.MaxValue;
     internal bool PinnedInAccountList { get; set; }
     public bool SupportsQuotaWindows => string.Equals(Info.Type, "oauth", StringComparison.OrdinalIgnoreCase) || Usage?.HasData == true;
@@ -21,13 +24,15 @@ public sealed class AccountRow(AccountInfo info) : INotifyPropertyChanged
     public string TypeText => string.IsNullOrWhiteSpace(Info.Plan)
         ? $"{PlatformText} · {(string.IsNullOrWhiteSpace(Info.Type) ? "Account" : Info.Type)}"
         : $"{PlatformText} · {Info.Plan}";
-    public string PlanText => string.IsNullOrWhiteSpace(Info.Plan) ? "套餐未知" : Info.Plan;
-    public Brush StatusBackground => ThemeManager.Brush(!Available || Info.Status is "error" or "disabled" ? "DangerBadgeBackground" :
-        Info.Status == "active" ? "GreenBadgeBackground" : "NeutralBadgeBackground");
-    public Brush StatusForeground => ThemeManager.Brush(!Available || Info.Status is "error" or "disabled" ? "DangerBrush" :
-        Info.Status == "active" ? "SuccessBrush" : "MutedBrush");
-    public string Groups => string.IsNullOrWhiteSpace(Info.Groups) ? "未分组" : Info.Groups;
-    public string StatusText => !Available ? "账号不可用" : Info.Status switch
+    public string PlanText => IsScopedQuota ? "" : string.IsNullOrWhiteSpace(Info.Plan) ? "套餐未知" : Info.Plan;
+    private bool StatusProblem => IsScopedQuota ? IsStale : !Available || Info.Status is "error" or "disabled";
+    private bool StatusGood => IsScopedQuota ? Usage?.HasData == true : Info.Status == "active";
+    public Brush StatusBackground => ThemeManager.Brush(StatusProblem ? "DangerBadgeBackground" :
+        StatusGood ? "GreenBadgeBackground" : "NeutralBadgeBackground");
+    public Brush StatusForeground => ThemeManager.Brush(StatusProblem ? "DangerBrush" : StatusGood ? "SuccessBrush" : "MutedBrush");
+    public string Groups => IsScopedQuota ? "" : string.IsNullOrWhiteSpace(Info.Groups) ? "未分组" : Info.Groups;
+    public string StatusText => IsScopedQuota ? (StatusProblem ? "需核对" : StatusGood ? "已读取" : Usage is null ? "待刷新" : "暂无额度") :
+        !Available ? "账号不可用" : Info.Status switch
     {
         "active" => "正常", "inactive" => "已停用", "error" => "异常", "disabled" => "已禁用",
         "rate_limited" => "限流中", "overloaded" => "过载", "" => "未知", _ => Info.Status
@@ -36,7 +41,7 @@ public sealed class AccountRow(AccountInfo info) : INotifyPropertyChanged
         Info.CurrentConcurrency is null ? "容量未知" : Eligible ? "正在轮播" : "容量为 0，已跳过";
     public long Id => Info.Id;
     public string Name => string.IsNullOrEmpty(Info.Name) ? $"账号 #{Id}" : Info.Name;
-    public string AccountLabel => $"#{Id}  ·  {PlatformText} {Info.Type}";
+    public string AccountLabel => IsScopedQuota ? SiteName : $"#{Id}  ·  {PlatformText} {Info.Type}";
     private bool _selected;
     public bool Selected
     {
@@ -53,7 +58,7 @@ public sealed class AccountRow(AccountInfo info) : INotifyPropertyChanged
     public string Alias { get => _alias; set { if (_alias == value) return; _alias = value; Changed(); Changed(nameof(DisplayName)); Changed(nameof(AccessibleSummary)); Changed(nameof(SelectLabel)); } }
     public string DisplayName => string.IsNullOrWhiteSpace(Alias) ? Name : Alias.Trim();
     /// <summary>读屏与工具提示共用的一句汇总，避免只能读到孤立的百分比。</summary>
-    public string AccessibleSummary => $"{Name}，5 小时剩余 {FiveHourText}，7 天剩余 {SevenDayText}，{StatusText}";
+    public string AccessibleSummary => $"{Name}，5 小时剩余 {FiveHourText}，7 天剩余 {SevenDayText}，{(IsScopedQuota ? StateText : StatusText)}";
     public string SelectLabel => $"监控 {Name}";
     public string FiveHourAccessible => $"5 小时剩余 {FiveHourText}";
     public string SevenDayAccessible => $"7 天剩余 {SevenDayText}";
@@ -108,7 +113,7 @@ public sealed class AccountRow(AccountInfo info) : INotifyPropertyChanged
         Usage?.Error is not null ? "额度不完整" : Usage is null ? (Selected ? "等待刷新" : "未监控") : !Usage.HasData ? "暂无额度数据" : "已更新";
     public string UpdatedText => Usage is not null ? $"更新于 {Usage.FetchedAt.ToLocalTime():HH:mm:ss}" : "尚无成功查询";
     public string StateDetail => (Failure ?? Usage?.Error) is { } error
-        ? $"{error} · {UpdatedText}" : Usage is not null ? UpdatedText : "勾选后开始查询额度";
+        ? $"{error} · {UpdatedText}" : Usage is not null ? UpdatedText : IsScopedQuota ? "尚无额度数据" : "勾选后开始查询额度";
     public bool IsStale => Failure is not null || Usage?.Error is not null;
     public void SetUsage(AccountUsage usage) { Usage = usage; Failure = null; NotifyUsage(); }
     public void SetFailure(string message) { Failure = message; NotifyUsage(); }
@@ -125,6 +130,10 @@ public sealed class AccountRow(AccountInfo info) : INotifyPropertyChanged
         foreach (var property in new[] { nameof(FiveHourText), nameof(SevenDayText), nameof(FiveHourValue), nameof(SevenDayValue),
             nameof(FiveHourBrush), nameof(SevenDayBrush), nameof(FiveHourUsed), nameof(SevenDayUsed), nameof(FiveHourReset), nameof(SevenDayReset), nameof(FiveHourCountdown), nameof(SevenDayCountdown), nameof(FiveHourResetLabel), nameof(SevenDayResetLabel), nameof(StateText), nameof(StateDetail), nameof(IsStale),
             nameof(FiveHourKnown), nameof(SevenDayKnown), nameof(ShowFiveHourArc), nameof(ShowSevenDayArc), nameof(AccessibleSummary), nameof(SelectLabel), nameof(FiveHourAccessible), nameof(SevenDayAccessible), nameof(FiveHourDash), nameof(SevenDayDash), nameof(FiveHourRingBrush), nameof(SevenDayRingBrush), nameof(IsLowQuota), nameof(UpdatedText) }) Changed(property);
+        if (IsScopedQuota)
+        {
+            Changed(nameof(Eligible)); Changed(nameof(StatusText)); Changed(nameof(StatusBackground)); Changed(nameof(StatusForeground));
+        }
     }
     private static Brush RemainingBrush(QuotaWindow? window) => ThemeManager.Brush(
         window is null ? "MutedBrush" : window.RemainingPercent <= 10 ? "DangerBrush" : window.RemainingPercent <= 25 ? "WarningBrush" : "SuccessBrush");

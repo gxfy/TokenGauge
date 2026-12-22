@@ -41,6 +41,8 @@ ResetCountdown 根据 ResetsAt 与本地 UTC 时刻计算，缺失为 `—`、�
 
 ## 站点会话与多站点配置
 
+sub2api 受限模式在加密会话中使用 `ScopedAccessKey` 和 `ScopedAccountIds` 替代登录令牌与用户身份。设置保存目标 ID 列表及账号勾选与简称；旧 `ScopedAccountId` 自动读为单项列表并保留原有连接。历史账密会话无需迁移。
+
 多站点 sub2api 凭据统一保存在 `sub2-sessions.bin`（`List<Sub2SiteSession>`，当前 Windows 用户 DPAPI 加密）；每条记录绑定 `SiteId`、`Origin`、`SiteName`、`SiteVersion`、`Tokens`、`UserId`、`Email`、`Username` 与 `Role`（`Admin` / `User`），**不包含用户密码或被监控上游账号凭据**。
 
 - 保存的多站点会话继续按来源匹配。旧版单站会话不记录来源，需重新添加站点并登录。已连接的积分平台可继续迁移。

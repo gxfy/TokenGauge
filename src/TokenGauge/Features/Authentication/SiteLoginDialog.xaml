@@ -42,8 +42,8 @@
               </Viewbox>
             </Border>
             <StackPanel VerticalAlignment="Center">
-              <TextBlock Text="添加 API 站点" FontSize="17" FontWeight="Bold"/>
-              <TextBlock Text="输入网址自动识别站点类型（兼容 sub2api / New-API），按身份只读展示"
+              <TextBlock Text="{Binding Title, RelativeSource={RelativeSource AncestorType=Window}}" FontSize="17" FontWeight="Bold"/>
+              <TextBlock x:Name="DialogHint" Text="输入网址后，选择适合此站点的连接方式"
                          Style="{StaticResource Muted}" FontSize="12" Margin="0,2,0,0"/>
             </StackPanel>
           </StackPanel>
@@ -111,7 +111,7 @@
             </Grid.ColumnDefinitions>
             <TextBlock x:Name="Step2Label" Text="2. 登录账号（仅只读监控，不保存密码）"
                        Style="{StaticResource KpiLabel}" FontWeight="SemiBold" VerticalAlignment="Center"/>
-            <!-- New-API 专属登录方式切换（账号密码 / 访问令牌） -->
+            <!-- 账号密码与各站点支持的密钥方式 -->
             <Border x:Name="NewApiModeSwitcher" Grid.Column="1" Visibility="Collapsed"
                     Background="{DynamicResource SurfaceBrush}" CornerRadius="10" Padding="3"
                     BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1">
@@ -145,6 +145,17 @@
               <TextBox x:Name="TotpBox" MaxLength="16" local:InputHint.Placeholder="6 位动态验证码"
                        KeyDown="Credentials_KeyDown"/>
             </StackPanel>
+          </StackPanel>
+
+          <StackPanel x:Name="ScopedLoginPanel" Visibility="Collapsed">
+            <TextBlock Text="管理员访问密钥" Style="{StaticResource Muted}" FontSize="11.5" Margin="0,0,0,4"/>
+            <PasswordBox x:Name="ScopedKeyBox" MaxLength="256" KeyDown="Credentials_KeyDown"
+                         AutomationProperties.Name="管理员访问密钥"/>
+            <TextBlock Text="监控账号 ID" Style="{StaticResource Muted}" FontSize="11.5" Margin="0,10,0,4"/>
+            <TextBox x:Name="ScopedAccountIdBox" MaxLength="2048" local:InputHint.Placeholder="例如 101；102，103"
+                     AutomationProperties.Name="监控账号 ID" KeyDown="Credentials_KeyDown"/>
+            <TextBlock Text="多个账号 ID 用逗号或分号隔开，中英文符号都可以。请使用仅授予指定分组「读取账户额度」权限的密钥。"
+                       Style="{StaticResource Muted}" FontSize="11.5" Margin="0,8,0,0" TextWrapping="Wrap"/>
           </StackPanel>
 
           <!-- New-API 访问令牌直连表单 -->

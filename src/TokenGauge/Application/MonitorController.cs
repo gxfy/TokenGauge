@@ -67,7 +67,7 @@ public sealed class MonitorController : ObservableObject, IDisposable
     public bool HasHoverNewApiSites => HoverNewApiSites.Count > 0;
     public bool HasMultipleAdminSub2Sites => Sub2Sites.Count(s => s.IsAdmin) > 1;
     public string HoverSummary => IsAccountsHoverEnabled ? $"已选账号 · {HoverAccounts.Count}" : "任务栏监控详情";
-    public string HoverEmptyText => Sub2Sites.Any(s => s.IsAdmin && s.IsLoggedIn)
+    public string HoverEmptyText => Sub2Sites.Any(s => (s.IsAdmin || s.IsScoped) && s.HasSession)
         ? "请在主界面勾选需要查看的账号。"
         : "请先在主界面添加或登录 sub2 站点。";
     public bool HasHoverAssetRows => HasHoverSub2UserSites || HasHoverNewApiSites || HasCreditSummary;
@@ -93,7 +93,7 @@ public sealed class MonitorController : ObservableObject, IDisposable
     public string ConnectionText => PrimarySub2Site?.ConnectionText ?? "未添加 sub2 站点";
 
     public bool IsAccountsRotationEnabled => Sub2Sites.Any(s => s.IsAdmin && s.Config.ShowInTaskbar);
-    public bool IsAccountsHoverEnabled => Sub2Sites.Any(s => s.IsAdmin && s.Config.ShowOnHover);
+    public bool IsAccountsHoverEnabled => Sub2Sites.Any(s => s.Config.ShowOnHover && (s.IsAdmin || s.IsScoped && s.HasSession));
     public string Search
     {
         get => PrimarySub2Site?.Search ?? "";
@@ -106,11 +106,11 @@ public sealed class MonitorController : ObservableObject, IDisposable
     }
     public string Summary => $"已选 {SelectedCount} 个 · 容量非零 {Eligible.Count} 个 · 5 秒轮换";
     public int SelectedCount => PrimarySub2Site?.SelectedCount ?? 0;
-    public int RotatingCount => Sub2Sites.Where(s => s.IsAdmin && s.Config.ShowInTaskbar).Sum(s => s.Eligible.Count);
+    public int RotatingCount => Sub2Sites.Sum(s => s.RotatingCount);
     public int AlertCount => Sub2Sites.Sum(s => s.AlertCount) + NewApiSites.Sum(s => s.AlertCount);
     public string AlertText => AlertCount == 0 ? "没有需要优先关注的异常或低额度项" : $"{AlertCount} 项需要优先关注";
     public string SelectedRatioText => $"/ {SelectedCount} 已选";
-    public double SelectedRatio => SelectedCount == 0 ? 0 : (double)RotatingCount / SelectedCount * 100;
+    public double SelectedRatio => SelectedCount == 0 ? 0 : (double)Eligible.Count / SelectedCount * 100;
     public string LastRefreshText => PrimarySub2Site?.LastRefreshText ?? "尚未刷新";
     public List<AccountRow> Eligible => PrimarySub2Site?.Eligible ?? [];
 
@@ -125,7 +125,8 @@ public sealed class MonitorController : ObservableObject, IDisposable
         {
             if (!HasAnyMonitor) return "TokenGauge · 请右键添加监控";
             if (Sub2Sites.Count == 0) return "TokenGauge · 监控已就绪";
-            if (Sub2Sites.All(s => !s.IsLoggedIn)) return "TokenGauge · 请右键登录";
+            if (Sub2Sites.All(s => !s.IsLoggedIn))
+                return Sub2Sites.All(s => s.IsScoped) ? "TokenGauge · 请打开主界面连接密钥" : "TokenGauge · 请右键登录";
             var adminSites = Sub2Sites.Where(s => s.IsAdmin).ToArray();
             if (adminSites.Length > 0)
             {
@@ -441,6 +442,36 @@ public sealed class MonitorController : ObservableObject, IDisposable
         UpdateDisplay();
     }
 
+    internal async Task<Sub2SiteMonitor> AddSub2ScopedSiteAsync(Sub2PublicSiteInfo siteInfo, string key, IReadOnlyDictionary<long, AccountUsage> usages)
+    {
+        if (!Sub2ScopedTargets.TryRestore(usages.Keys.ToArray(), null, out var ids) || !SiteClient.IsScopedAccessKeyFormat(key))
+            throw new ArgumentException("受限密钥连接缺少有效的账号 ID 或密钥。", nameof(usages));
+        var config = new Sub2SiteConfig
+        {
+            Id = "sub2-" + Guid.NewGuid().ToString("N")[..10],
+            Origin = siteInfo.Origin.ToString(),
+            DisplayName = siteInfo.DisplayTitle,
+            ScopedAccountIds = ids,
+            Accounts = ids.Select(id => new SelectedAccount { Id = id }).ToList()
+        };
+        (Settings.Sub2Sites ??= []).Add(config);
+        Settings.MonitorsInitialized = true;
+        var monitor = AttachSub2Site(config, null);
+        await monitor.AcceptScopedSessionAsync(siteInfo, key, usages);
+        SaveSettings();
+        NotifyMonitorEnablementChanged();
+        UpdateDisplay();
+        return monitor;
+    }
+
+    internal async Task ReloginSub2ScopedSiteAsync(string siteId, Sub2PublicSiteInfo siteInfo, string key, IReadOnlyDictionary<long, AccountUsage> usages)
+    {
+        if (FindSub2Site(siteId) is not { IsScoped: true } monitor) return;
+        await monitor.AcceptScopedSessionAsync(siteInfo, key, usages);
+        SaveSettings();
+        UpdateDisplay();
+    }
+
     public async Task<bool> RemoveSub2SiteAsync(string siteId)
     {
         var monitor = FindSub2Site(siteId);
@@ -549,7 +580,7 @@ public sealed class MonitorController : ObservableObject, IDisposable
         foreach (var site in Sub2Sites)
         {
             if (!site.Config.ShowInTaskbar || !site.IsLoggedIn) continue;
-            if (site.IsAdmin)
+            if (site.IsAdmin || site.IsScoped)
             {
                 foreach (var row in site.Eligible)
                     list.Add(new Sub2TaskbarTarget(site.SiteId, row.Id, false));
@@ -665,7 +696,7 @@ public sealed class MonitorController : ObservableObject, IDisposable
     private void SyncHoverCollections()
     {
         var hoverAccounts = Sub2Sites
-            .Where(s => s.IsAdmin && s.IsLoggedIn && s.Config.ShowOnHover)
+            .Where(s => s.Config.ShowOnHover && (s.IsAdmin && s.IsLoggedIn || s.IsScoped && s.HasSession))
             .SelectMany(s => s.SelectedAccounts)
             .ToArray();
         SyncCollectionInPlace(HoverAccounts, hoverAccounts);

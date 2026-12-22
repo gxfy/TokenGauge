@@ -1,4 +1,5 @@
 using System.Net;
+using System.Globalization;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -179,6 +180,36 @@ public sealed class SiteClient : IDisposable
         if (accountId <= 0) throw new ArgumentOutOfRangeException(nameof(accountId));
         var data = await GetAsync($"api/v1/admin/accounts/{accountId}/usage", ct);
         return SiteJson.ParseUsage(data, DateTimeOffset.UtcNow);
+    }
+
+    public static bool IsScopedAccessKeyFormat(string? value) =>
+        value is { Length: > 7 and <= 256 } && value.StartsWith("adm_sc_", StringComparison.Ordinal) &&
+        value.All(c => char.IsAsciiLetterOrDigit(c) || c is '_' or '-');
+
+    public async Task<AccountUsage> GetScopedUsageAsync(Sub2PublicSiteInfo verifiedSite, long accountId, string accessKey, CancellationToken ct = default)
+    {
+        if (accountId <= 0) throw new ArgumentOutOfRangeException(nameof(accountId));
+        if (!IsScopedAccessKeyFormat(accessKey))
+            throw new ApiException("请输入以 adm_sc_ 开头的管理员访问密钥。");
+        if (!Sub2Discovery.IsSameOrigin(SiteOrigin, verifiedSite.Origin))
+            throw new ApiException("密钥只能用于已验证的站点。");
+
+        var target = new Uri(SiteOrigin, $"api/v1/admin/accounts/{accountId.ToString(CultureInfo.InvariantCulture)}/usage");
+        using var request = new HttpRequestMessage(HttpMethod.Get, target);
+        request.Headers.Add("x-api-key", accessKey);
+        // 不发送 force，也不降级到账号登录或其他管理接口。
+        using var response = await _http.SendAsync(request, ct);
+        var status = (int)response.StatusCode;
+        if (status is 401 or 403 or 404)
+            throw new ApiException(status switch
+            {
+                401 => "密钥无效、已过期或已撤销，请更换密钥。",
+                403 => "站点拒绝了请求，请检查密钥权限和 IP 限制。",
+                _ => "该账号不可查。请检查账号 ID、密钥的分组权限和站点版本。"
+            }, status);
+        var usage = SiteJson.ParseUsage(await ReadAsync(response, ct), DateTimeOffset.UtcNow);
+        if (!usage.HasData && usage.Error is not null) throw new ApiException(usage.Error);
+        return usage;
     }
 
     public async Task<Sub2PagedResult<Sub2AdminUserItem>> ListAdminUsersAsync(int page = 1, int pageSize = 20, string? search = null, string? role = null, string? status = null, CancellationToken ct = default)
